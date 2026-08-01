@@ -113,7 +113,7 @@ export const parseManuscript = (text: string): ParsedMetrics => {
       // Check author-date bibliography lines (non-empty lines starting with author name / year)
       const bibLines = bibText.split('\n')
         .map(l => l.trim())
-        .filter(l => l.length > 25 && !/^(?:#*\s*)?(?:References|Bibliography)/i.test(l));
+        .filter(l => l.length > 25 && !/^(?:#*\s*)?(?:References|Bibliography|Literature Cited|References Cited)/i.test(l));
       bibliographyCount = bibLines.length;
     }
   }
@@ -121,10 +121,9 @@ export const parseManuscript = (text: string): ParsedMetrics => {
   // 7b. Comprehensive In-Text Citation Parsing
   const refCounts: Record<string, number> = {};
   let totalCitations = 0;
-  let numberedCitationHits = 0;
-  let authorDateCitationHits = 0;
+  const inTextNumberedSet = new Set<number>();
 
-  // (i) Numbered Brackets with full range support: [1], [1, 2], [1-5], [1–5], [1, 3-7, 12]
+  // (i) First pass: Check Numbered Brackets [1], [1, 2], [1-5], [1–5], [1, 3-7, 12]
   const bracketCitationRegex = /\[([\d\s,–—\-]+)\]/g;
   let bracketMatch;
   while ((bracketMatch = bracketCitationRegex.exec(bodyText)) !== null) {
@@ -141,64 +140,70 @@ export const parseManuscript = (text: string): ParsedMetrics => {
         const end = parseInt(endStr, 10);
         if (!isNaN(start) && !isNaN(end) && end >= start && end - start <= 100) {
           for (let n = start; n <= end; n++) {
-            const id = `Ref[${n}]`;
+            const id = `[${n}]`;
             refCounts[id] = (refCounts[id] || 0) + 1;
             totalCitations++;
-            numberedCitationHits++;
+            inTextNumberedSet.add(n);
           }
         }
       } else {
         const num = parseInt(trimmed, 10);
         if (!isNaN(num)) {
-          const id = `Ref[${num}]`;
+          const id = `[${num}]`;
           refCounts[id] = (refCounts[id] || 0) + 1;
           totalCitations++;
-          numberedCitationHits++;
+          inTextNumberedSet.add(num);
         }
       }
     }
   }
 
-  // (ii) Author-Date In-Text Citations (e.g. "(Park et al., 2025; Wang et al., 2024)", "Moghaddam et al. (2025)")
-  // Parenthetical citations
-  const parentheticalAuthorDateRegex = /\(([^)]*?\b(?:19|20)\d{2}[a-z]?[^)]*?)\)/g;
-  let parenMatch;
-  while ((parenMatch = parentheticalAuthorDateRegex.exec(bodyText)) !== null) {
-    const inner = parenMatch[1].trim();
-    // Split multiple citations in one parenthesis by semicolon or comma before author
-    const entries = inner.split(/;\s*/);
-    for (const entry of entries) {
-      const authYearMatch = entry.match(/([A-Za-z\s.,&]+?)[,\s]+((?:19|20)\d{2}[a-z]?)/);
-      if (authYearMatch) {
-        const author = authYearMatch[1].trim();
-        const year = authYearMatch[2].trim();
-        // Skip common non-author false positives
-        if (/^(?:see|e\.g\.|i\.e\.|Figure|Table|Fig)\b/i.test(author)) continue;
+  const isNumberedStyle = inTextNumberedSet.size > 0 || bibNumberedSet.size > 0;
+  let authorDateHits = 0;
+
+  // (ii) Second pass: Author-Date (ONLY if NOT a numbered citation paper or if no numbered citations found)
+  if (!isNumberedStyle) {
+    const parentheticalAuthorDateRegex = /\(([^)]*?\b(?:19|20)\d{2}[a-z]?[^)]*?)\)/g;
+    let parenMatch;
+    const authorRegex = /^[A-Z][a-zA-Z'’\-]+(?:\s+(?:et\s+al\.?|(?:and|&)\s+[A-Z][a-zA-Z'’\-]+))?$/;
+    const stopWords = /^(?:in|since|from|during|between|published|observed|tested|data|see|e\.g\.|i\.e\.|Figure|Table|Fig|who|nih|fda)\b/i;
+
+    while ((parenMatch = parentheticalAuthorDateRegex.exec(bodyText)) !== null) {
+      const inner = parenMatch[1].trim();
+      const entries = inner.split(/;\s*/);
+      for (const entry of entries) {
+        const authYearMatch = entry.match(/([A-Za-z\s.,&'’\-]+?)[,\s]+((?:19|20)\d{2}[a-z]?)/);
+        if (authYearMatch) {
+          const author = authYearMatch[1].trim();
+          const year = authYearMatch[2].trim();
+          if (!stopWords.test(author) && authorRegex.test(author)) {
+            const key = `${author}, ${year}`;
+            refCounts[key] = (refCounts[key] || 0) + 1;
+            totalCitations++;
+            authorDateHits++;
+          }
+        }
+      }
+    }
+
+    const narrativeAuthorDateRegex = /\b([A-Z][a-zA-Z'’\-]+(?:\s+et\s+al\.?|\s+(?:and|&)\s+[A-Z][a-zA-Z'’\-]+))\s*\(((?:19|20)\d{2}[a-z]?)\)/g;
+    let narrMatch;
+    while ((narrMatch = narrativeAuthorDateRegex.exec(bodyText)) !== null) {
+      const author = narrMatch[1].trim();
+      const year = narrMatch[2].trim();
+      if (!stopWords.test(author)) {
         const key = `${author}, ${year}`;
         refCounts[key] = (refCounts[key] || 0) + 1;
         totalCitations++;
-        authorDateCitationHits++;
+        authorDateHits++;
       }
     }
   }
 
-  // Narrative citations e.g. "Park et al. (2025)"
-  const narrativeAuthorDateRegex = /\b([A-Z][a-zA-Z\s.-]+(?:\s+et\s+al\.|\s+and\s+[A-Z][a-zA-Z.-]+)?)\s*\(((?:19|20)\d{2}[a-z]?)\)/g;
-  let narrMatch;
-  while ((narrMatch = narrativeAuthorDateRegex.exec(bodyText)) !== null) {
-    const author = narrMatch[1].trim();
-    const year = narrMatch[2].trim();
-    if (/^(?:Figure|Fig\.|Table)\b/i.test(author)) continue;
-    const key = `${author}, ${year}`;
-    refCounts[key] = (refCounts[key] || 0) + 1;
-    totalCitations++;
-    authorDateCitationHits++;
-  }
-
-  // Calculate unique references
+  // Determine unique references
   const inTextUniqueCount = Object.keys(refCounts).length;
   const uniqueReferences = bibliographyCount > 0 
-    ? Math.max(bibliographyCount, inTextUniqueCount)
+    ? bibliographyCount 
     : inTextUniqueCount;
 
   const topReferences = Object.entries(refCounts)
@@ -209,15 +214,15 @@ export const parseManuscript = (text: string): ParsedMetrics => {
   // Reference Format Evaluation
   let referenceFormatStyle = 'Unrecognized';
   let referenceFormatValid = false;
-  if (numberedCitationHits > authorDateCitationHits && numberedCitationHits > 0) {
+  if (isNumberedStyle) {
     referenceFormatStyle = 'Vancouver / Numbered';
     referenceFormatValid = true;
-  } else if (authorDateCitationHits > 0) {
+  } else if (authorDateHits > 0) {
     referenceFormatStyle = 'Harvard / Author-Date';
     referenceFormatValid = true;
   } else if (uniqueReferences > 0) {
-    referenceFormatValid = true;
     referenceFormatStyle = 'Standard';
+    referenceFormatValid = true;
   }
 
   // 8. Figures, Tables & High-Resolution Asset Declarations
