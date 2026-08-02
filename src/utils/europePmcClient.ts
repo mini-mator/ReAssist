@@ -5,6 +5,7 @@ export interface VerifiedPaper {
   doi?: string;
   abstractText?: string;
   pmid?: string;
+  journalTitle?: string;
 }
 
 export const fetchVerifiedLiterature = async (query: string): Promise<VerifiedPaper[]> => {
@@ -21,7 +22,8 @@ export const fetchVerifiedLiterature = async (query: string): Promise<VerifiedPa
         pubYear: r.pubYear,
         doi: r.doi,
         abstractText: r.abstractText,
-        pmid: r.pmid
+        pmid: r.pmid,
+        journalTitle: r.journalTitle || r.journalInfo?.journal?.title
       }));
     }
     return [];

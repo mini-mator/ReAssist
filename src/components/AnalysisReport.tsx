@@ -15,7 +15,9 @@ import ReactMarkdown from 'react-markdown';
 import { VerifiedReplacement } from '../pages/ProjectWorkspace';
 import { ForensicAuditResult } from '../utils/manuscriptForensics';
 import { ParsedMetrics } from '../utils/manuscriptParser';
+import { DeliberationMessage } from '../utils/multiAgentOrchestrator';
 import ForensicAuditDashboard from './ForensicAuditDashboard';
+import MultiAgentDeliberationMonitor from './MultiAgentDeliberationMonitor';
 import './AnalysisReport.css';
 
 interface AnalysisReportProps {
@@ -27,6 +29,12 @@ interface AnalysisReportProps {
   isFetchingLiterature?: boolean;
   forensics?: ForensicAuditResult | null;
   metrics?: ParsedMetrics | null;
+  deliberationMessages?: DeliberationMessage[];
+  activeTurn?: number;
+  forensicModel?: string;
+  domainModel?: string;
+  onForensicModelChange?: (model: string) => void;
+  onDomainModelChange?: (model: string) => void;
 }
 
 const AnalysisReport: React.FC<AnalysisReportProps> = ({ 
@@ -38,6 +46,12 @@ const AnalysisReport: React.FC<AnalysisReportProps> = ({
   isFetchingLiterature,
   forensics,
   metrics,
+  deliberationMessages = [],
+  activeTurn = 0,
+  forensicModel = 'llama3.1',
+  domainModel = 'llama3.1',
+  onForensicModelChange = () => {},
+  onDomainModelChange = () => {}
 }) => {
   const [isThoughtsExpanded, setIsThoughtsExpanded] = useState<boolean>(true);
   const [copiedThoughts, setCopiedThoughts] = useState<boolean>(false);
@@ -60,64 +74,78 @@ const AnalysisReport: React.FC<AnalysisReportProps> = ({
   return (
     <div className="analysis-report-container">
       {/* ============================================================ */}
-      {/* STAGE 1: Neural Reasoning & CoT Monitor Window */}
+      {/* STAGE 1: Dual-Agent Deliberation & Neural Monitor Window */}
       {/* ============================================================ */}
-      {(thoughts || isAnalyzing) && (
+      {(deliberationMessages.length > 0 || isAnalyzing || thoughts) && (
         <section id="stage-reasoning" className="step-monitor-window glass-panel mb-4">
-          <div 
-            className="step-window-header flex-between"
-            onClick={() => setIsThoughtsExpanded(!isThoughtsExpanded)}
-          >
-            <div className="flex-center" style={{ gap: '0.75rem' }}>
-              <span className="step-badge step-1">STEP 01</span>
-              <Terminal size={18} className="text-accent" />
-              <div>
-                <h4 className="step-window-title">Neural Reasoning & Chain-of-Thought Monitor</h4>
-                <span className="text-xs text-muted">
-                  Live introspection stream from AI model
-                </span>
+          {deliberationMessages.length > 0 ? (
+            <MultiAgentDeliberationMonitor 
+              messages={deliberationMessages}
+              activeTurn={activeTurn}
+              isDeliberating={isAnalyzing}
+              forensicModel={forensicModel}
+              domainModel={domainModel}
+              onForensicModelChange={onForensicModelChange}
+              onDomainModelChange={onDomainModelChange}
+            />
+          ) : (
+            <>
+              <div 
+                className="step-window-header flex-between"
+                onClick={() => setIsThoughtsExpanded(!isThoughtsExpanded)}
+              >
+                <div className="flex-center" style={{ gap: '0.75rem' }}>
+                  <span className="step-badge step-1">STEP 01</span>
+                  <Terminal size={18} className="text-accent" />
+                  <div>
+                    <h4 className="step-window-title">Neural Reasoning & Chain-of-Thought Monitor</h4>
+                    <span className="text-xs text-muted">
+                      Live introspection stream from AI model
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex-center" style={{ gap: '0.6rem' }}>
+                  {isAnalyzing && !report ? (
+                    <span className="live-pulse-badge">
+                      <span className="pulse-dot" /> Live Reasoning
+                    </span>
+                  ) : (
+                    <span className="status-pill pass">Completed</span>
+                  )}
+
+                  {thoughts && (
+                    <button 
+                      className="btn-icon-subtle" 
+                      onClick={handleCopyThoughts}
+                      title="Copy Reasoning Trace"
+                    >
+                      {copiedThoughts ? <Check size={14} className="text-success" /> : <Copy size={14} />}
+                    </button>
+                  )}
+
+                  <button className="btn-icon-subtle">
+                    {isThoughtsExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                  </button>
+                </div>
               </div>
-            </div>
 
-            <div className="flex-center" style={{ gap: '0.6rem' }}>
-              {isAnalyzing && !report ? (
-                <span className="live-pulse-badge">
-                  <span className="pulse-dot" /> Live Reasoning
-                </span>
-              ) : (
-                <span className="status-pill pass">Completed</span>
-              )}
-
-              {thoughts && (
-                <button 
-                  className="btn-icon-subtle" 
-                  onClick={handleCopyThoughts}
-                  title="Copy Reasoning Trace"
-                >
-                  {copiedThoughts ? <Check size={14} className="text-success" /> : <Copy size={14} />}
-                </button>
-              )}
-
-              <button className="btn-icon-subtle">
-                {isThoughtsExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-              </button>
-            </div>
-          </div>
-
-          {isThoughtsExpanded && (
-            <div className="thought-body scrollable">
-              {thoughts ? (
-                <>
-                  {thoughts}
-                  {isAnalyzing && !report && <span className="cursor-blink">_</span>}
-                </>
-              ) : (
-                <div className="text-muted flex-center" style={{ padding: '1.5rem 0', gap: '0.5rem' }}>
-                  <RefreshCw size={16} className="spinner text-accent" />
-                  <span>Initializing local model reasoning context...</span>
+              {isThoughtsExpanded && (
+                <div className="thought-body scrollable">
+                  {thoughts ? (
+                    <>
+                      {thoughts}
+                      {isAnalyzing && !report && <span className="cursor-blink">_</span>}
+                    </>
+                  ) : (
+                    <div className="text-muted flex-center" style={{ padding: '1.5rem 0', gap: '0.5rem' }}>
+                      <RefreshCw size={16} className="spinner text-accent" />
+                      <span>Initializing local model reasoning context...</span>
+                    </div>
+                  )}
                 </div>
               )}
-            </div>
+            </>
           )}
         </section>
       )}

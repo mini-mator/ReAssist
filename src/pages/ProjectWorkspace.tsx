@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Save, Download, Edit2 } from 'lucide-react';
+import { ArrowLeft, Save, Download, Edit2, Users, Zap } from 'lucide-react';
 import ManuscriptUploader from '../components/ManuscriptUploader';
 import AnalysisReport from '../components/AnalysisReport';
 import RequirementChecklist from '../components/RequirementChecklist';
@@ -10,6 +10,12 @@ import ModelManager from '../components/ModelManager';
 import { parseManuscript, ParsedMetrics } from '../utils/manuscriptParser';
 import { streamOllamaAnalysis, checkModelExists, fetchOllamaChecklist } from '../utils/ollamaClient';
 import { getAuditSystemPrompt, getChecklistSystemPrompt } from '../utils/prompts';
+import { 
+  DeliberationMessage, 
+  getForensicAuditorPrompt, 
+  getDomainSpecialistPrompt, 
+  getFinalSynthesisPrompt 
+} from '../utils/multiAgentOrchestrator';
 import { getProject, saveProject } from '../utils/projectService';
 import { exportToPdf } from '../utils/exportService';
 import ReportTemplate from '../components/ReportTemplate';
@@ -40,6 +46,13 @@ const ProjectWorkspace: React.FC = () => {
   const [forensics, setForensics] = useState<ForensicAuditResult | null>(null);
   const [metrics, setMetrics] = useState<ParsedMetrics | null>(null);
   
+  // Dual-Agent Deliberation State
+  const [isMultiAgentMode, setIsMultiAgentMode] = useState<boolean>(true);
+  const [forensicModel, setForensicModel] = useState<string>('llama3.1');
+  const [domainModel, setDomainModel] = useState<string>('llama3.1');
+  const [deliberationMessages, setDeliberationMessages] = useState<DeliberationMessage[]>([]);
+  const [activeTurn, setActiveTurn] = useState<number>(0);
+
   const [verifiedLiterature, setVerifiedLiterature] = useState<VerifiedReplacement[]>([]);
   const [isFetchingLiterature, setIsFetchingLiterature] = useState(false);
   
@@ -81,8 +94,6 @@ const ProjectWorkspace: React.FC = () => {
   const handleSave = useCallback(() => {
     setIsSaving(true);
     
-    // Calculate basic progress (simplified: 100% if aiReport exists, otherwise 0%)
-    // A real implementation would calculate based on actual checklist items passed
     let progress = 0;
     if (manuscriptText) progress = 50;
     if (aiReport && Object.keys(checklistUpdates).length > 0) progress = 100;
@@ -113,7 +124,7 @@ const ProjectWorkspace: React.FC = () => {
   // Debounced Auto-Save
   useEffect(() => {
     if (isInitialLoad.current) return;
-    if (!journal && !manuscriptText && title === 'Untitled Project') return; // Don't auto-save completely empty projects
+    if (!journal && !manuscriptText && title === 'Untitled Project') return;
     
     const timer = setTimeout(() => {
       handleSave();
@@ -136,27 +147,304 @@ const ProjectWorkspace: React.FC = () => {
     }
   };
 
-  const handleUpload = async (text: string) => {
-    setManuscriptText(text);
-    const forensicAudit = runManuscriptForensicAudit(text);
-    setForensics(forensicAudit);
-    
+  /**
+   * Run the Dual-Agent Deliberation pipeline
+   */
+  const runMultiAgentPipeline = async (
+    text: string, 
+    parsedMetrics: ParsedMetrics, 
+    forensicAudit: ForensicAuditResult
+  ) => {
     setIsAnalyzing(true);
     setAiReport('');
     setAiThoughts('');
     setChecklistUpdates({});
     setVerifiedLiterature([]);
+    setDeliberationMessages([]);
+    setActiveTurn(1);
+
+    const parseThinkAndContent = (chunk: string) => {
+      const startIdx = chunk.indexOf('<think>');
+      const endIdx = chunk.indexOf('</think>');
+      if (startIdx !== -1 && endIdx !== -1) {
+        return {
+          thoughts: chunk.substring(startIdx + 7, endIdx).trim(),
+          content: chunk.substring(endIdx + 8).trim()
+        };
+      } else if (startIdx !== -1) {
+        return {
+          thoughts: chunk.substring(startIdx + 7).trim(),
+          content: ''
+        };
+      }
+      return { thoughts: '', content: chunk };
+    };
+
+    try {
+      // ----------------------------------------------------
+      // TURN 1: Dr. C. Vance (Forensic Integrity Auditor)
+      // ----------------------------------------------------
+      const turn1Prompt = getForensicAuditorPrompt(text, parsedMetrics, forensicAudit, customGuideline);
+      
+      const turn1Msg: DeliberationMessage = {
+        id: 'turn-1',
+        agentId: 'forensic',
+        agentName: 'Dr. C. Vance',
+        agentRole: 'Forensic Integrity Auditor',
+        turn: 1,
+        turnTitle: 'Turn 1: Forensic Structural & Citation Audit',
+        content: '',
+        thoughts: '',
+        status: 'streaming',
+        timestamp: new Date().toLocaleTimeString()
+      };
+      setDeliberationMessages([turn1Msg]);
+
+      let turn1FullOutput = "";
+
+      await new Promise<void>((resolve, reject) => {
+        streamOllamaAnalysis(
+          turn1Prompt.systemPrompt,
+          turn1Prompt.userPrompt,
+          (chunk) => {
+            turn1FullOutput = chunk;
+            const parsed = parseThinkAndContent(chunk);
+            setDeliberationMessages([{
+              ...turn1Msg,
+              content: parsed.content || (parsed.thoughts ? '*Conducting forensic inspection...*' : ''),
+              thoughts: parsed.thoughts,
+              status: 'streaming'
+            }]);
+          },
+          (fullText) => {
+            turn1FullOutput = fullText;
+            const parsed = parseThinkAndContent(fullText);
+            setDeliberationMessages([{
+              ...turn1Msg,
+              content: parsed.content || fullText,
+              thoughts: parsed.thoughts,
+              status: 'completed'
+            }]);
+            resolve();
+          },
+          (err) => reject(err),
+          forensicModel
+        );
+      });
+
+      // ----------------------------------------------------
+      // TURN 2: Dr. E. Thorne (Scientific Domain Specialist)
+      // ----------------------------------------------------
+      setActiveTurn(2);
+      const turn2Prompt = getDomainSpecialistPrompt(text, turn1FullOutput, customGuideline);
+
+      const turn2Msg: DeliberationMessage = {
+        id: 'turn-2',
+        agentId: 'domain',
+        agentName: 'Dr. E. Thorne',
+        agentRole: 'Scientific Domain Specialist & Synthesizer',
+        turn: 2,
+        turnTitle: 'Turn 2: Domain Critique & Empirical Strategy',
+        content: '',
+        thoughts: '',
+        status: 'streaming',
+        timestamp: new Date().toLocaleTimeString()
+      };
+      
+      setDeliberationMessages(prev => [...prev, turn2Msg]);
+      let turn2FullOutput = "";
+
+      await new Promise<void>((resolve, reject) => {
+        streamOllamaAnalysis(
+          turn2Prompt.systemPrompt,
+          turn2Prompt.userPrompt,
+          (chunk) => {
+            turn2FullOutput = chunk;
+            const parsed = parseThinkAndContent(chunk);
+            setDeliberationMessages(prev => prev.map(m => m.id === 'turn-2' ? {
+              ...m,
+              content: parsed.content || (parsed.thoughts ? '*Evaluating domain significance and replacement queries...*' : ''),
+              thoughts: parsed.thoughts,
+              status: 'streaming'
+            } : m));
+          },
+          (fullText) => {
+            turn2FullOutput = fullText;
+            const parsed = parseThinkAndContent(fullText);
+            setDeliberationMessages(prev => prev.map(m => m.id === 'turn-2' ? {
+              ...m,
+              content: parsed.content || fullText,
+              thoughts: parsed.thoughts,
+              status: 'completed'
+            } : m));
+            resolve();
+          },
+          (err) => reject(err),
+          domainModel
+        );
+      });
+
+      // ----------------------------------------------------
+      // TURN 3: Final Synthesis & Executive Report Compilation
+      // ----------------------------------------------------
+      setActiveTurn(3);
+      const turn3Prompt = getFinalSynthesisPrompt(turn1FullOutput, turn2FullOutput, text, parsedMetrics, customGuideline);
+
+      const turn3Msg: DeliberationMessage = {
+        id: 'turn-3',
+        agentId: 'domain',
+        agentName: 'ReAssist Synthesis Engine',
+        agentRole: 'Executive Synthesis & Final Report',
+        turn: 3,
+        turnTitle: 'Turn 3: Definitive Audit Report Finalization',
+        content: '',
+        thoughts: '',
+        status: 'streaming',
+        timestamp: new Date().toLocaleTimeString()
+      };
+
+      setDeliberationMessages(prev => [...prev, turn3Msg]);
+      let finalReportOutput = "";
+
+      await new Promise<void>((resolve, reject) => {
+        streamOllamaAnalysis(
+          turn3Prompt.systemPrompt,
+          turn3Prompt.userPrompt,
+          (chunk) => {
+            finalReportOutput = chunk;
+            const parsed = parseThinkAndContent(chunk);
+            setDeliberationMessages(prev => prev.map(m => m.id === 'turn-3' ? {
+              ...m,
+              content: parsed.content || (parsed.thoughts ? '*Compiling final pre-submission audit report...*' : ''),
+              thoughts: parsed.thoughts,
+              status: 'streaming'
+            } : m));
+            if (parsed.content) {
+              setAiReport(parsed.content);
+            }
+          },
+          (fullText) => {
+            finalReportOutput = fullText;
+            const parsed = parseThinkAndContent(fullText);
+            setDeliberationMessages(prev => prev.map(m => m.id === 'turn-3' ? {
+              ...m,
+              content: parsed.content || fullText,
+              thoughts: parsed.thoughts,
+              status: 'completed'
+            } : m));
+            resolve();
+          },
+          (err) => reject(err),
+          domainModel
+        );
+      });
+
+      // Finalize report & parse queries
+      let finalReport = finalReportOutput;
+      const parsedFinal = parseThinkAndContent(finalReportOutput);
+      if (parsedFinal.content) {
+        finalReport = parsedFinal.content;
+      }
+
+      const jsonMatch = finalReport.match(/```json\s*([\s\S]*?)```/);
+      let queries: {review: string, query: string}[] = [];
+      if (jsonMatch) {
+        try {
+          const parsed = JSON.parse(jsonMatch[1]);
+          if (parsed.queries && Array.isArray(parsed.queries)) {
+            queries = parsed.queries;
+            finalReport = finalReport.replace(/```json\s*([\s\S]*?)```/, '').trim();
+          }
+        } catch (e) {
+          console.error("Failed to parse queries JSON", e);
+        }
+      }
+      setAiReport(finalReport);
+      setActiveTurn(4);
+      setIsAnalyzing(false);
+
+      // Fetch literature verification
+      if (queries.length > 0) {
+        setIsFetchingLiterature(true);
+        try {
+          const replacements: VerifiedReplacement[] = [];
+          for (const q of queries) {
+            const papers = await fetchVerifiedLiterature(q.query);
+            let justification = "";
+            if (papers.length > 0) {
+              const { fetchOllamaJustification } = await import('../utils/ollamaClient');
+              justification = await fetchOllamaJustification(q.review, papers, domainModel);
+            }
+            replacements.push({
+              review: q.review,
+              query: q.query,
+              papers,
+              justification
+            });
+          }
+          setVerifiedLiterature(replacements);
+        } catch (e) {
+          console.error("Failed fetching literature", e);
+        } finally {
+          setIsFetchingLiterature(false);
+        }
+      }
+
+      // Fetch Checklist Updates
+      try {
+        const userPrompt = `CITATION METRICS: Total Citations: ${parsedMetrics.totalCitations}, Unique References: ${parsedMetrics.uniqueReferences}\n\nMANUSCRIPT TEXT:\n${text}`;
+        const rawUpdates = await fetchOllamaChecklist(
+          getChecklistSystemPrompt(customGuideline),
+          userPrompt,
+          forensicModel
+        );
+        
+        const mappedUpdates: Record<string, string> = {};
+        for (const key in rawUpdates) {
+          if (typeof rawUpdates[key] === 'boolean') {
+            mappedUpdates[key] = rawUpdates[key] ? 'success' : 'error';
+          } else {
+            mappedUpdates[key] = rawUpdates[key];
+          }
+        }
+        setChecklistUpdates(mappedUpdates);
+      } catch (e) {
+        console.error("Failed to parse final JSON checklist updates", e);
+      }
+
+    } catch (err: any) {
+      setIsAnalyzing(false);
+      setAiReport(`**Error connecting to AI Backend:**\n${err.message}\n\nPlease ensure Ollama is running and models are accessible.`);
+    }
+  };
+
+  /**
+   * Main Upload handler
+   */
+  const handleUpload = async (text: string) => {
+    setManuscriptText(text);
+    const forensicAudit = runManuscriptForensicAudit(text);
+    setForensics(forensicAudit);
     
     if (title === 'Untitled Project') {
-      // Auto-generate a title from the first few words
       const words = text.split(' ').slice(0, 5).join(' ');
       setTitle(words + '...');
     }
 
     const parsedMetrics = parseManuscript(text);
     setMetrics(parsedMetrics);
-    
-    const userPrompt = `
+
+    if (isMultiAgentMode) {
+      await runMultiAgentPipeline(text, parsedMetrics, forensicAudit);
+    } else {
+      // Single-Model Fast Mode fallback
+      setIsAnalyzing(true);
+      setAiReport('');
+      setAiThoughts('');
+      setChecklistUpdates({});
+      setVerifiedLiterature([]);
+      
+      const userPrompt = `
 **CITATION METRICS:**
 - Total Citations: ${parsedMetrics.totalCitations}
 - Unique References: ${parsedMetrics.uniqueReferences}
@@ -164,128 +452,47 @@ const ProjectWorkspace: React.FC = () => {
 
 **MANUSCRIPT TEXT:**
 ${text}
-
----
-**CRITICAL INSTRUCTIONS FOR AI:**
-1. You have been provided the FULL manuscript text above, not an excerpt.
-2. You MUST find and extract the inline reviewer brackets (e.g., [DR1], [A4]). They are hidden in the text. DO NOT invent comments that are not explicitly written in the brackets.
-3. You MUST find the Data Availability and Conflict of Interest statements (they are typically at the very end of the text).
 `;
 
-    await streamOllamaAnalysis(
-      getAuditSystemPrompt(customGuideline),
-      userPrompt,
-      (chunk) => {
-        // Parse <think> block
-        const startIdx = chunk.indexOf('<think>');
-        const endIdx = chunk.indexOf('</think>');
-        
-        if (startIdx !== -1 && endIdx !== -1) {
-          // Model finished thinking and started report
-          const thoughtContent = chunk.substring(startIdx + 7, endIdx);
-          const reportContent = chunk.substring(endIdx + 8);
-          setAiThoughts(thoughtContent.trim());
-          setAiReport(reportContent.trim());
-        } else if (startIdx !== -1) {
-          // Model is still thinking
-          const thoughtContent = chunk.substring(startIdx + 7);
-          setAiThoughts(thoughtContent.trim());
-          setAiReport(''); // Force report empty while thinking
-        } else {
-          // Model hasn't output <think> yet (e.g. streaming <thin...) or didn't use it
-          // Wait to see if it's a partial tag. If it is, it'll get caught in the next chunk.
-          // For now, we can just put it in thoughts so it doesn't trigger the report view early.
-          if (chunk.trim().length < 20 && chunk.trim().startsWith('<')) {
-            setAiThoughts(chunk.trim());
+      await streamOllamaAnalysis(
+        getAuditSystemPrompt(customGuideline),
+        userPrompt,
+        (chunk) => {
+          const startIdx = chunk.indexOf('<think>');
+          const endIdx = chunk.indexOf('</think>');
+          if (startIdx !== -1 && endIdx !== -1) {
+            setAiThoughts(chunk.substring(startIdx + 7, endIdx).trim());
+            setAiReport(chunk.substring(endIdx + 8).trim());
+          } else if (startIdx !== -1) {
+            setAiThoughts(chunk.substring(startIdx + 7).trim());
             setAiReport('');
           } else {
             setAiReport(chunk);
           }
-        }
-      },
-      async (fullText) => {
-        setIsAnalyzing(false);
-        let finalReport = fullText;
-        
-        const startIdx = fullText.indexOf('<think>');
-        const endIdx = fullText.indexOf('</think>');
-        
-        if (startIdx !== -1 && endIdx !== -1) {
-          setAiThoughts(fullText.substring(startIdx + 7, endIdx).trim());
-          finalReport = fullText.substring(endIdx + 8).trim();
-        }
+        },
+        async (fullText) => {
+          setIsAnalyzing(false);
+          let finalReport = fullText;
+          const startIdx = fullText.indexOf('<think>');
+          const endIdx = fullText.indexOf('</think>');
+          if (startIdx !== -1 && endIdx !== -1) {
+            setAiThoughts(fullText.substring(startIdx + 7, endIdx).trim());
+            finalReport = fullText.substring(endIdx + 8).trim();
+          }
 
-        // Look for the JSON block at the end
-        const jsonMatch = finalReport.match(/```json\s*([\s\S]*?)```/);
-        let queries: {review: string, query: string}[] = [];
-        if (jsonMatch) {
-          try {
-            const parsed = JSON.parse(jsonMatch[1]);
-            if (parsed.queries && Array.isArray(parsed.queries)) {
-              queries = parsed.queries;
-              // Remove the JSON block from the report so it doesn't show in UI
-              finalReport = finalReport.replace(/```json\s*([\s\S]*?)```/, '').trim();
-            }
-          } catch (e) {
-            console.error("Failed to parse queries JSON", e);
+          const jsonMatch = finalReport.match(/```json\s*([\s\S]*?)```/);
+          if (jsonMatch) {
+            finalReport = finalReport.replace(/```json\s*([\s\S]*?)```/, '').trim();
           }
-        }
-        
-        setAiReport(finalReport);
-        
-        // Fetch literature in background
-        if (queries.length > 0) {
-          setIsFetchingLiterature(true);
-          try {
-            const replacements: VerifiedReplacement[] = [];
-            for (const q of queries) {
-              const papers = await fetchVerifiedLiterature(q.query);
-              let justification = "";
-              if (papers.length > 0) {
-                // Assuming fetchOllamaJustification is imported from ollamaClient
-                const { fetchOllamaJustification } = await import('../utils/ollamaClient');
-                justification = await fetchOllamaJustification(q.review, papers);
-              }
-              replacements.push({
-                review: q.review,
-                query: q.query,
-                papers,
-                justification
-              });
-            }
-            setVerifiedLiterature(replacements);
-          } catch (e) {
-            console.error("Failed fetching literature", e);
-          } finally {
-            setIsFetchingLiterature(false);
-          }
-        }
-        
-        // After the report is done, fetch the checklist JSON
-        try {
-          const rawUpdates = await fetchOllamaChecklist(
-            getChecklistSystemPrompt(customGuideline),
-            userPrompt
-          );
-          
-          const mappedUpdates: Record<string, string> = {};
-          for (const key in rawUpdates) {
-            if (typeof rawUpdates[key] === 'boolean') {
-              mappedUpdates[key] = rawUpdates[key] ? 'success' : 'error';
-            } else {
-              mappedUpdates[key] = rawUpdates[key];
-            }
-          }
-          setChecklistUpdates(mappedUpdates);
-        } catch (e) {
-          console.error("Failed to parse final JSON checklist updates", e);
-        }
-      },
-      (err) => {
-        setIsAnalyzing(false);
-        setAiReport(`**Error connecting to AI Backend:**\n${err.message}\n\nPlease ensure Ollama/Odysseus is running.`);
-      }
-    );
+          setAiReport(finalReport);
+        },
+        (err) => {
+          setIsAnalyzing(false);
+          setAiReport(`**Error connecting to AI Backend:**\n${err.message}`);
+        },
+        domainModel
+      );
+    }
   };
 
   const handleCustomSave = (guideline: CustomGuideline) => {
@@ -419,6 +626,12 @@ ${text}
                 isFetchingLiterature={isFetchingLiterature}
                 forensics={forensics}
                 metrics={metrics}
+                deliberationMessages={deliberationMessages}
+                activeTurn={activeTurn}
+                forensicModel={forensicModel}
+                domainModel={domainModel}
+                onForensicModelChange={setForensicModel}
+                onDomainModelChange={setDomainModel}
               />
             )}
           </div>
@@ -478,7 +691,17 @@ ${text}
           )}
         </div>
         <div className="workspace-actions">
-          <span className="text-xs text-muted" style={{ marginRight: '1rem', opacity: isSaving ? 1 : 0, transition: 'opacity 0.2s' }}>
+          <button 
+            className={`btn ${isMultiAgentMode ? 'btn-secondary' : 'btn-ghost'}`}
+            onClick={() => setIsMultiAgentMode(!isMultiAgentMode)}
+            title={isMultiAgentMode ? "Dual-Agent Deliberation Mode (Active)" : "Single-Model Fast Mode"}
+            style={{ fontSize: '0.8rem', gap: '0.4rem', border: isMultiAgentMode ? '1px solid #00E5FF' : undefined }}
+          >
+            {isMultiAgentMode ? <Users size={15} className="text-accent" /> : <Zap size={15} />}
+            {isMultiAgentMode ? 'Dual-Agent Co-Audit' : 'Fast Mode'}
+          </button>
+
+          <span className="text-xs text-muted" style={{ marginRight: '0.5rem', opacity: isSaving ? 1 : 0, transition: 'opacity 0.2s' }}>
             Saving...
           </span>
           <button className="btn btn-secondary" onClick={handleSave}><Save size={16} /> Save</button>

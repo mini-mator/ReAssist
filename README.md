@@ -32,16 +32,22 @@ Deterministic rule-based parsers that guarantee 100% mathematical accuracy witho
 * **Pre-Clinical Claim Scope & Spin Guard**: Flags unjustified causal leaps (e.g., asserting *"curative efficacy in humans"* based purely on in vitro or murine models).
 * **Double-Blind Anonymity Guarantee**: Detects accidental disclosures of institutional review boards (IRBs), specific grant numbers, author self-citations (`"as we showed in our earlier paper"`), and university lab affiliations.
 
-### 2. 🧠 Neural Reasoning & Chain-of-Thought Monitor (`<think>`)
+### 2. 🤝 Dual-Agent Deliberative Co-Audit System
+* **Dr. C. Vance (Deterministic Forensic Auditor)**: Focuses strictly on desk-reject hazards, citation mathematics, statistical boundary feasibility, and sequential anomalies.
+* **Dr. E. Thorne (Academic Domain Specialist)**: Evaluates mechanistic clarity, translational novelty, methodology rigour, and target journal sweet-spot alignment.
+* **Multi-Turn Deliberation Stream**: Turn 1 (Forensic Audit) ➔ Turn 2 (Domain Deliberation & Cross-Examination) ➔ Turn 3 (Definitive Executive Synthesis).
+* **Live Agent Monitor**: Real-time turn-by-turn inspector showing token streaming, model selection, prompt inspection, and reasoning traces.
+
+### 3. 🧠 Neural Reasoning & Chain-of-Thought Monitor (`<think>`)
 * **Real-time Introspection**: Live terminal window streaming model thoughts (`<think>...</think>`), giving authors complete visibility into the AI's internal peer-review rationale.
 * **Modular Multi-Window Architecture**: Independent scrollable monitor windows for reasoning traces, forensic dashboards, live literature replacements, and editorial findings.
 
-### 3. 📚 Europe PMC Live Evidence Retrieval & Replacement
+### 4. 📚 Europe PMC Live Evidence Retrieval & Replacement
 * When citations are disputed or flagged, ReAssist directly queries Europe PMC's REST API to retrieve peer-reviewed alternatives with DOIs, PMIDs, abstracts, and contextual justification.
 
-### 4. 📄 Executive Forensic Audit PDF Dossier
+### 5. 📄 Publication-Grade Forensic Audit PDF Dossier
 * Generates high-density, print-ready pre-submission clearance certificates (`.pdf`) via `html2pdf.js`.
-* Includes institutional masthead, unique audit hashes (`REF: RA-2026-XXXX`), executive scorecard risk badges, forensic callouts, and formatted peer review notes.
+* Includes institutional masthead, dual-agent consensus seal, unique audit hashes (`REF: RA-2026-XXXX`), executive scorecard risk badges, forensic callouts, and formatted peer review notes.
 
 ---
 
@@ -52,14 +58,15 @@ ReAssist/
 ├── public/                     # Static assets
 ├── src/
 │   ├── components/             # Modular React UI components
-│   │   ├── AnalysisReport.tsx       # Multi-stage peer review report & CoT monitor
-│   │   ├── ForensicAuditDashboard.tsx # Real-time forensic issue inspection cards
-│   │   ├── JournalSelector.tsx      # Journal guideline selector & custom rules
-│   │   ├── ManuscriptUploader.tsx   # .docx/.txt parser and file ingestion
-│   │   ├── ModelManager.tsx         # Local Ollama model health & auto-pull
-│   │   ├── ReportTemplate.tsx       # Executive PDF clearance dossier template
-│   │   ├── RequirementChecklist.tsx # Journal compliance checklist
-│   │   └── ThoughtStream.tsx        # Chain-of-thought terminal UI
+│   │   ├── AnalysisReport.tsx               # Multi-stage peer review report & CoT monitor
+│   │   ├── ForensicAuditDashboard.tsx       # Real-time forensic issue inspection cards
+│   │   ├── JournalSelector.tsx              # Journal guideline selector & custom rules
+│   │   ├── ManuscriptUploader.tsx           # .docx/.txt parser and file ingestion
+│   │   ├── ModelManager.tsx                 # Local Ollama model health & auto-pull
+│   │   ├── MultiAgentDeliberationMonitor.tsx# Dual-agent deliberation stream monitor
+│   │   ├── ReportTemplate.tsx               # Executive PDF clearance dossier template
+│   │   ├── RequirementChecklist.tsx         # Journal compliance checklist
+│   │   └── ThoughtStream.tsx                # Chain-of-thought terminal UI
 │   ├── pages/
 │   │   ├── Dashboard.tsx            # Project management overview
 │   │   └── ProjectWorkspace.tsx     # Full pre-submission staging workspace
@@ -68,6 +75,7 @@ ReAssist/
 │   │   ├── exportService.ts         # High-DPI PDF export engine
 │   │   ├── manuscriptForensics.ts   # 5 Deterministic AST-grade forensic engines
 │   │   ├── manuscriptParser.ts      # Structure, citation & metadata extractor
+│   │   ├── multiAgentOrchestrator.ts# Dual-agent turn-based deliberation engine
 │   │   ├── ollamaClient.ts          # Ollama local streaming client
 │   │   ├── projectService.ts        # LocalStorage persistence layer
 │   │   └── prompts.ts               # Custom editorial & audit prompt schemas

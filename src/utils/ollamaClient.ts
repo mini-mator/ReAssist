@@ -5,19 +5,37 @@ export interface OllamaStreamResponse {
   done: boolean;
 }
 
+export interface InstalledModel {
+  name: string;
+  size: number;
+  modified_at?: string;
+}
+
+export const getInstalledModels = async (): Promise<InstalledModel[]> => {
+  try {
+    const response = await fetch('http://localhost:11434/api/tags');
+    if (!response.ok) return [];
+    const data = await response.json();
+    return data.models || [];
+  } catch (e) {
+    return [];
+  }
+};
+
 export const streamOllamaAnalysis = async (
   systemPrompt: string,
   userPrompt: string,
   onChunk: (text: string) => void,
   onDone: (fullText: string) => void,
-  onError: (error: Error) => void
+  onError: (error: Error) => void,
+  modelName: string = 'llama3.1'
 ) => {
   try {
     const response = await fetch('http://localhost:11434/api/generate', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: 'llama3.1', // Ensure user has this downloaded
+        model: modelName,
         system: systemPrompt,
         prompt: userPrompt,
         stream: true,
@@ -28,7 +46,7 @@ export const streamOllamaAnalysis = async (
     });
 
     if (!response.ok) {
-      throw new Error(`Ollama API error: ${response.statusText}. Ensure Ollama is running and OLLAMA_ORIGINS="*" is set.`);
+      throw new Error(`Ollama API error: ${response.statusText}. Ensure Ollama is running and model '${modelName}' is available.`);
     }
 
     if (!response.body) {
@@ -47,7 +65,7 @@ export const streamOllamaAnalysis = async (
       buffer += decoder.decode(value, { stream: true });
       
       const lines = buffer.split('\n');
-      buffer = lines.pop() || ""; // The last element is either an incomplete line or empty string
+      buffer = lines.pop() || "";
       
       for (const line of lines) {
         if (line.trim() === '') continue;
@@ -64,6 +82,7 @@ export const streamOllamaAnalysis = async (
         }
       }
     }
+    onDone(fullText);
   } catch (error) {
     console.error("Ollama streaming error:", error);
     onError(error instanceof Error ? error : new Error(String(error)));
@@ -72,14 +91,15 @@ export const streamOllamaAnalysis = async (
 
 export const fetchOllamaChecklist = async (
   systemPrompt: string,
-  userPrompt: string
+  userPrompt: string,
+  modelName: string = 'llama3.1'
 ): Promise<any> => {
   try {
     const response = await fetch('http://localhost:11434/api/generate', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: 'llama3.1',
+        model: modelName,
         system: systemPrompt,
         prompt: userPrompt,
         stream: false,
@@ -103,16 +123,11 @@ export const fetchOllamaChecklist = async (
   }
 };
 
-
 export const checkModelExists = async (modelName: string): Promise<boolean> => {
   try {
-    const response = await fetch('http://localhost:11434/api/tags');
-    if (!response.ok) return false;
-    const data = await response.json();
-    return data.models?.some((m: any) => m.name === modelName || m.name === `${modelName}:latest`) || false;
+    const models = await getInstalledModels();
+    return models.some(m => m.name === modelName || m.name === `${modelName}:latest` || m.name.startsWith(modelName));
   } catch (e) {
-    // If Ollama is not running, we also consider the model "missing" for now, 
-    // though the UI might want to distinguish between "not running" and "missing model".
     return false;
   }
 };
@@ -175,7 +190,8 @@ export const pullModel = async (
 
 export const fetchOllamaJustification = async (
   reviewTitle: string,
-  papers: any[]
+  papers: any[],
+  modelName: string = 'llama3.1'
 ): Promise<string> => {
   const paperSummaries = papers.map(p => `- ${p.title} (${p.pubYear}) by ${p.authorString}. Abstract: ${p.abstractText?.substring(0, 500)}...`).join('\n\n');
   const userPrompt = `I am replacing the secondary review "${reviewTitle}" with the following primary research papers:\n\n${paperSummaries}\n\nExplain precisely why these primary papers are superior, empirical replacements for the secondary review. Keep your explanation to one concise paragraph.`;
@@ -185,7 +201,7 @@ export const fetchOllamaJustification = async (
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: 'llama3.1',
+        model: modelName,
         system: "You are an expert academic editor.",
         prompt: userPrompt,
         stream: false,
