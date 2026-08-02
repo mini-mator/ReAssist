@@ -555,8 +555,41 @@ export const runManuscriptForensicAudit = (text: string): ForensicAuditResult =>
   ];
 
   // Quick statistics extraction using robust range & bracket parsers
-  const figuresDetected = (text.match(/\b(Figure|Fig\.)\s*[S]?\d+/gi) || []).length;
-  const tablesDetected = (text.match(/\bTable\s*[S]?\d+/gi) || []).length;
+  const uniqueFigs = new Set<string>();
+  const uniqueTabs = new Set<string>();
+  const ftRegex = /\b(Figures?|Figs?\.?|Tables?|Tabs?\.?)\s*([S]?\d+[a-zA-Z]?(?:\s*(?:-|–|—|,|and|to)\s*[S]?\d+[a-zA-Z]?)*)/gi;
+  let ftM;
+  while ((ftM = ftRegex.exec(text)) !== null) {
+    const isTab = ftM[1].toLowerCase().startsWith('tab');
+    const segments = ftM[2].trim().split(/(?:and|,|to)/i);
+    for (const seg of segments) {
+      const trimmed = seg.trim();
+      if (!trimmed) continue;
+      if (trimmed.includes('-') || trimmed.includes('–') || trimmed.includes('—')) {
+        const [startStr, endStr] = trimmed.split(/[-–—]/).map((s: string) => s.trim());
+        const isSuppl = startStr.toUpperCase().startsWith('S') || endStr.toUpperCase().startsWith('S');
+        const start = parseInt(startStr.replace(/\D/g, ''), 10);
+        const end = parseInt(endStr.replace(/\D/g, ''), 10);
+        if (!isNaN(start) && !isNaN(end) && end >= start && end - start <= 20) {
+          for (let n = start; n <= end; n++) {
+            const id = `${isSuppl ? 'S' : ''}${n}`;
+            if (isTab) uniqueTabs.add(id);
+            else uniqueFigs.add(id);
+          }
+        }
+      } else {
+        const isSuppl = trimmed.toUpperCase().startsWith('S');
+        const num = parseInt(trimmed.replace(/\D/g, ''), 10);
+        if (!isNaN(num)) {
+          const id = `${isSuppl ? 'S' : ''}${num}`;
+          if (isTab) uniqueTabs.add(id);
+          else uniqueFigs.add(id);
+        }
+      }
+    }
+  }
+  const figuresDetected = uniqueFigs.size;
+  const tablesDetected = uniqueTabs.size;
   
   // 2. Separate body and bibliography cleanly
   const { bodyText, bibText } = splitBodyAndBibliography(text);

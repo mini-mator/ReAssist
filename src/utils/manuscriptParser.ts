@@ -250,8 +250,47 @@ export const parseManuscript = (text: string): ParsedMetrics => {
   }
 
   // 8. Figures, Tables & High-Resolution Asset Declarations
-  const figuresDetectedCount = (text.match(/\b(Figure|Fig\.)\s*[S]?\d+/gi) || []).length;
-  const tablesDetectedCount = (text.match(/\bTable\s*[S]?\d+/gi) || []).length;
+  const uniqueFigures = new Set<string>();
+  const uniqueTables = new Set<string>();
+
+  const figTabCalloutRegex = /\b(Figures?|Figs?\.?|Tables?|Tabs?\.?)\s*([S]?\d+[a-zA-Z]?(?:\s*(?:-|–|—|,|and|to)\s*[S]?\d+[a-zA-Z]?)*)/gi;
+  let ftMatch;
+  while ((ftMatch = figTabCalloutRegex.exec(text)) !== null) {
+    const type = ftMatch[1].toLowerCase();
+    const isTable = type.startsWith('tab');
+    const rangeContent = ftMatch[2].trim();
+
+    const segments = rangeContent.split(/(?:and|,|to)/i);
+    for (const seg of segments) {
+      const trimmed = seg.trim();
+      if (!trimmed) continue;
+
+      if (trimmed.includes('-') || trimmed.includes('–') || trimmed.includes('—')) {
+        const [startStr, endStr] = trimmed.split(/[-–—]/).map((s: string) => s.trim());
+        const isSuppl = startStr.toUpperCase().startsWith('S') || endStr.toUpperCase().startsWith('S');
+        const start = parseInt(startStr.replace(/\D/g, ''), 10);
+        const end = parseInt(endStr.replace(/\D/g, ''), 10);
+        if (!isNaN(start) && !isNaN(end) && end >= start && end - start <= 20) {
+          for (let n = start; n <= end; n++) {
+            const id = `${isSuppl ? 'S' : ''}${n}`;
+            if (isTable) uniqueTables.add(id);
+            else uniqueFigures.add(id);
+          }
+        }
+      } else {
+        const isSuppl = trimmed.toUpperCase().startsWith('S');
+        const num = parseInt(trimmed.replace(/\D/g, ''), 10);
+        if (!isNaN(num)) {
+          const id = `${isSuppl ? 'S' : ''}${num}`;
+          if (isTable) uniqueTables.add(id);
+          else uniqueFigures.add(id);
+        }
+      }
+    }
+  }
+
+  const figuresDetectedCount = uniqueFigures.size;
+  const tablesDetectedCount = uniqueTables.size;
   const highResSpecDeclared = /\b(300\s*dpi|600\s*dpi|1200\s*dpi|vector|TIFF|EPS|high-resolution|high\s+resolution)\b/i.test(text);
 
   return {

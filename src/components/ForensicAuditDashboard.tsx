@@ -135,7 +135,7 @@ const ForensicAuditDashboard: React.FC<ForensicAuditDashboardProps> = ({ forensi
                 <div className="manifest-content">
                   <div className="manifest-title">Assets & Figures</div>
                   <div className="manifest-val">
-                    {metrics.figuresDetectedCount} Fig, {metrics.tablesDetectedCount} Tab • {metrics.highResSpecDeclared ? '300+ DPI' : 'Standard'}
+                    {metrics.figuresDetectedCount} Fig, {metrics.tablesDetectedCount} Tab • {metrics.highResSpecDeclared ? '300+ DPI (Decl.)' : 'Unspecified'}
                   </div>
                 </div>
               </div>
