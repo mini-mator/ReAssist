@@ -2,9 +2,8 @@ import React, { useState } from 'react';
 import { 
   Search, 
   Settings2, 
-  Award, 
-  Check, 
-  ArrowRight
+  ArrowRight,
+  Sparkles
 } from 'lucide-react';
 import './JournalSelector.css';
 
@@ -19,7 +18,6 @@ interface JournalPreset {
   impactScore: string;
   desc: string;
   strictRules: string[];
-  badgeColor: string;
 }
 
 const JOURNAL_PRESETS: JournalPreset[] = [
@@ -27,46 +25,41 @@ const JOURNAL_PRESETS: JournalPreset[] = [
     id: 'nature',
     name: 'Nature Portfolio',
     publisher: 'Springer Nature',
-    impactScore: 'IF: ~50-65',
+    impactScore: 'IF ~55',
     desc: 'High-impact interdisciplinary manuscripts with strict word caps and mandatory raw data availability.',
-    strictRules: ['Abstract < 200 words', 'Data Availability Mandatory', 'Vancouver References'],
-    badgeColor: 'blue'
+    strictRules: ['Abstract < 200w', 'Data Mandatory', 'Vancouver']
   },
   {
     id: 'science',
     name: 'Science / AAAS',
-    publisher: 'American Association for the Advancement of Science',
-    impactScore: 'IF: ~45-55',
-    desc: 'Rigorous empirical reproducibility standards, single-paragraph unstructured abstract, and high-res figures.',
-    strictRules: ['Abstract < 125 words', '300+ DPI Figures', 'Materials & Methods S1'],
-    badgeColor: 'cyan'
+    publisher: 'AAAS',
+    impactScore: 'IF ~50',
+    desc: 'Rigorous empirical reproducibility standards, single-paragraph abstract, and high-res figures.',
+    strictRules: ['Abstract < 125w', '300+ DPI', 'Methods S1']
   },
   {
     id: 'cell',
     name: 'Cell / Elsevier',
-    publisher: 'Elsevier Science Direct',
-    impactScore: 'IF: ~40-60',
+    publisher: 'Elsevier',
+    impactScore: 'IF ~45',
     desc: 'Deep biological mechanisms requiring graphical abstract, STAR Methods, and explicit key resource tables.',
-    strictRules: ['STAR Methods Table', 'Graphical Abstract Required', 'APA 7th References'],
-    badgeColor: 'teal'
+    strictRules: ['STAR Methods', 'Graphical Abs', 'APA 7th']
   },
   {
     id: 'ieee',
     name: 'IEEE Transactions',
-    publisher: 'Institute of Electrical and Electronics Engineers',
-    impactScore: 'IF: ~8-20',
+    publisher: 'IEEE',
+    impactScore: 'IF ~15',
     desc: 'Strict two-column technical formatting, numeric bracket citations [1], and formal author biographies.',
-    strictRules: ['Two-Column Layout', 'Numbered [1] Citations', 'Author Bio & Photos'],
-    badgeColor: 'indigo'
+    strictRules: ['Two-Column', 'Numbered [1]', 'Bio & Photo']
   },
   {
     id: 'plos',
     name: 'PLOS ONE / BioMed',
-    publisher: 'Public Library of Science',
-    impactScore: 'IF: ~3-10',
-    desc: 'Open-access primary literature with strict ethical approval statements, protocol registrations, and full data repositories.',
-    strictRules: ['Ethics / IRB Statement', 'Open Data Repository', 'No Word Limits'],
-    badgeColor: 'purple'
+    publisher: 'PLOS',
+    impactScore: 'IF ~4',
+    desc: 'Open-access primary literature with strict ethical approval statements and full data repositories.',
+    strictRules: ['Ethics Statement', 'Open Data', 'No Word Cap']
   }
 ];
 
@@ -81,23 +74,19 @@ const JournalSelector: React.FC<JournalSelectorProps> = ({ onSelect }) => {
 
   return (
     <div className="journal-selector-container">
-      {/* Header Banner */}
-      <div className="selector-hero glass-panel">
-        <div className="selector-hero-badge">
-          <Award size={14} />
-          <span>Stage 01: Editorial Policy & Specification Target</span>
+      <div className="selector-intro-bar">
+        <div>
+          <h2 className="selector-title">Target Journal</h2>
+          <p className="selector-desc">
+            Select a target publisher or build custom lab guidelines to tailor the deterministic audit engine.
+          </p>
         </div>
-        <h2 className="selector-title">Select Target Journal Specification</h2>
-        <p className="selector-desc">
-          ReAssist will calibrate its deterministic AST checks, reference synchronizer, and dual-agent reviewer personas to your journal's exact editorial policies.
-        </p>
 
-        {/* Search & Filter Bar */}
         <div className="selector-search-bar">
-          <Search size={18} className="search-icon" />
+          <Search size={14} className="search-icon" />
           <input 
             type="text" 
-            placeholder="Search journal name, publisher, or formatting guidelines..." 
+            placeholder="Search journals..." 
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="search-input"
@@ -105,55 +94,59 @@ const JournalSelector: React.FC<JournalSelectorProps> = ({ onSelect }) => {
         </div>
       </div>
 
-      {/* Preset Cards Grid */}
       <div className="journal-grid">
         {filtered.map(j => (
-          <div key={j.id} className="journal-card glass-panel" onClick={() => onSelect(j.name)}>
-            <div className="journal-card-top flex-between">
-              <span className={`publisher-badge ${j.badgeColor}`}>
-                {j.publisher}
-              </span>
-              <span className="impact-pill font-mono">{j.impactScore}</span>
+          <div 
+            key={j.id} 
+            className="journal-card"
+            onClick={() => onSelect(j.name)}
+          >
+            <div className="journal-card-top">
+              <span className="journal-publisher-pill">{j.publisher}</span>
+              <span className="journal-impact-badge">{j.impactScore}</span>
             </div>
 
             <h3 className="journal-name">{j.name}</h3>
-            <p className="journal-desc">{j.desc}</p>
+            <p className="journal-card-desc">{j.desc}</p>
 
-            <div className="rules-tag-list">
+            <div className="strict-rules-strip">
               {j.strictRules.map((rule, idx) => (
-                <span key={idx} className="rule-tag">
-                  <Check size={12} className="text-success" />
-                  <span>{rule}</span>
-                </span>
+                <span key={idx} className="strict-rule-tag">{rule}</span>
               ))}
             </div>
 
-            <div className="journal-card-action flex-between">
-              <span className="apply-label">Apply Journal Calibration</span>
-              <div className="apply-btn-arrow">
-                <ArrowRight size={15} />
-              </div>
+            <div className="journal-card-footer">
+              <span>Select Guideline</span>
+              <ArrowRight size={13} />
             </div>
           </div>
         ))}
-      </div>
 
-      {/* Custom Rules Enterprise Banner */}
-      <div className="custom-builder-banner glass-panel">
-        <div className="custom-banner-left">
-          <div className="custom-icon-box">
-            <Settings2 size={24} className="text-cyan" />
+        {/* Custom Guideline Card */}
+        <div 
+          className="journal-card custom-card"
+          onClick={() => onSelect('Custom Journal')}
+        >
+          <div className="journal-card-top">
+            <span className="journal-publisher-pill">Institutional / Lab</span>
+            <Sparkles size={14} className="text-muted" />
           </div>
-          <div>
-            <h4 className="custom-banner-title">Custom Editorial Guideline & Lab Protocol Builder</h4>
-            <p className="custom-banner-subtitle">
-              Configure tailored word caps, specialized reference schemas, institutional IRB rules, or internal lab peer-review standards.
-            </p>
+
+          <h3 className="journal-name">Custom Guideline</h3>
+          <p className="journal-card-desc">
+            Configure custom word limits, citation formats, ethics policies, and desk-reject rules for your department.
+          </p>
+
+          <div className="strict-rules-strip">
+            <span className="strict-rule-tag">Custom Word Cap</span>
+            <span className="strict-rule-tag">Custom Citation</span>
+          </div>
+
+          <div className="journal-card-footer">
+            <span>Open Builder</span>
+            <Settings2 size={13} />
           </div>
         </div>
-        <button className="btn btn-secondary custom-launch-btn" onClick={() => onSelect('Custom Journal')}>
-          <Settings2 size={16} /> Configure Custom Preset
-        </button>
       </div>
     </div>
   );

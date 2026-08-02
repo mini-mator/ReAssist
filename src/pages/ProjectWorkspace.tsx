@@ -552,78 +552,48 @@ ${text}
 
     return (
       <div className="workspace-main-flow">
-        {/* Pipeline Stage Navigator */}
+        {/* Hairline Step Strip */}
         {manuscriptText && (
-          <div className="pipeline-tracker glass-panel mb-4">
-            <div className="pipeline-tracker-header flex-between">
-              <div className="flex-center" style={{ gap: '0.75rem' }}>
-                <span className="pipeline-pulse-dot" />
-                <span className="pipeline-title font-medium text-sm">
-                  Manuscript Audit & Integrity Pipeline
-                </span>
-                <span className="badge">{journal}</span>
-              </div>
-              <span className="pipeline-status-text text-xs text-muted">
-                {isAnalyzing ? '● Running Pipeline Stages' : '✓ All Stages Evaluated'}
-              </span>
-            </div>
+          <div className="pipeline-steps-strip mb-3">
+            <button 
+              className={`pipeline-step-item ${aiThoughts ? 'active' : ''}`}
+              onClick={() => scrollToStage('stage-reasoning')}
+            >
+              <span className="step-num">01</span>
+              <span>Neural CoT</span>
+            </button>
 
-            <div className="pipeline-steps-grid">
-              <button 
-                className={`pipeline-step-tab ${aiThoughts ? 'active' : ''}`}
-                onClick={() => scrollToStage('stage-reasoning')}
-              >
-                <span className="step-num">01</span>
-                <div className="step-info">
-                  <span className="step-name">Neural CoT</span>
-                  <span className="step-sub">{isAnalyzing && !aiReport ? 'Reasoning...' : aiThoughts ? 'Complete' : 'Idle'}</span>
-                </div>
-              </button>
+            <button 
+              className={`pipeline-step-item ${forensics ? 'active' : ''}`}
+              onClick={() => scrollToStage('stage-forensics')}
+            >
+              <span className="step-num">02</span>
+              <span>Forensic Shield ({forensics ? `${forensics.passedChecksCount}/5` : '0/5'})</span>
+            </button>
 
-              <button 
-                className={`pipeline-step-tab ${forensics ? 'active' : ''}`}
-                onClick={() => scrollToStage('stage-forensics')}
-              >
-                <span className="step-num">02</span>
-                <div className="step-info">
-                  <span className="step-name">Forensic Shield</span>
-                  <span className="step-sub">{forensics ? `${forensics.passedChecksCount}/5 Clean` : 'Idle'}</span>
-                </div>
-              </button>
+            <button 
+              className={`pipeline-step-item ${aiReport ? 'active' : ''}`}
+              onClick={() => scrollToStage('stage-report')}
+            >
+              <span className="step-num">03</span>
+              <span>Audit Report</span>
+            </button>
 
-              <button 
-                className={`pipeline-step-tab ${aiReport ? 'active' : ''}`}
-                onClick={() => scrollToStage('stage-report')}
-              >
-                <span className="step-num">03</span>
-                <div className="step-info">
-                  <span className="step-name">Audit Report</span>
-                  <span className="step-sub">{aiReport ? 'Ready' : isAnalyzing ? 'Synthesizing...' : 'Idle'}</span>
-                </div>
-              </button>
+            <button 
+              className={`pipeline-step-item ${verifiedLiterature?.length ? 'active' : ''}`}
+              onClick={() => scrollToStage('stage-literature')}
+            >
+              <span className="step-num">04</span>
+              <span>Primary Lit ({verifiedLiterature?.length || 0})</span>
+            </button>
 
-              <button 
-                className={`pipeline-step-tab ${verifiedLiterature?.length ? 'active' : ''}`}
-                onClick={() => scrollToStage('stage-literature')}
-              >
-                <span className="step-num">04</span>
-                <div className="step-info">
-                  <span className="step-name">Primary Literature</span>
-                  <span className="step-sub">{verifiedLiterature?.length ? `${verifiedLiterature.length} Verified` : isFetchingLiterature ? 'Querying...' : 'Pending'}</span>
-                </div>
-              </button>
-
-              <button 
-                className="pipeline-step-tab active"
-                onClick={() => scrollToStage('stage-checklist')}
-              >
-                <span className="step-num">05</span>
-                <div className="step-info">
-                  <span className="step-name">Pre-Flight Checklist</span>
-                  <span className="step-sub">Sign-Off Deck</span>
-                </div>
-              </button>
-            </div>
+            <button 
+              className="pipeline-step-item active"
+              onClick={() => scrollToStage('stage-checklist')}
+            >
+              <span className="step-num">05</span>
+              <span>Pre-Flight Checklist</span>
+            </button>
           </div>
         )}
 

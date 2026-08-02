@@ -1,34 +1,25 @@
 import React, { useState, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Link, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Link } from 'react-router-dom';
 import { 
   ShieldCheck, 
   Cpu, 
-  FolderKanban, 
-  ExternalLink,
-  Sparkles
+  ExternalLink
 } from 'lucide-react';
 import Dashboard from './pages/Dashboard';
 import ProjectWorkspace from './pages/ProjectWorkspace';
-import { getInstalledModels } from './utils/ollamaClient';
+import { checkOllamaStatus } from './utils/ollamaClient';
 import './App.css';
 
-const NavigationBar: React.FC = () => {
-  const location = useLocation();
-  const [engineStatus, setEngineStatus] = useState<{ online: boolean; modelsCount: number }>({
-    online: false,
-    modelsCount: 0
-  });
+const App: React.FC = () => {
+  const [engineStatus, setEngineStatus] = useState<'online' | 'offline' | 'checking'>('checking');
 
   useEffect(() => {
     const checkEngine = async () => {
       try {
-        const models = await getInstalledModels();
-        setEngineStatus({
-          online: models.length > 0,
-          modelsCount: models.length
-        });
+        const isOnline = await checkOllamaStatus();
+        setEngineStatus(isOnline ? 'online' : 'offline');
       } catch {
-        setEngineStatus({ online: false, modelsCount: 0 });
+        setEngineStatus('offline');
       }
     };
     checkEngine();
@@ -36,69 +27,39 @@ const NavigationBar: React.FC = () => {
     return () => clearInterval(interval);
   }, []);
 
-  const isWorkspace = location.pathname.startsWith('/workspace');
-
-  return (
-    <header className="app-header">
-      <div className="container flex-between header-inner">
-        {/* Brand & Logo */}
-        <Link to="/" className="brand-link">
-          <div className="brand-logo-badge">
-            <ShieldCheck size={20} className="brand-shield-icon" />
-          </div>
-          <div className="brand-text-block">
-            <div className="brand-row">
-              <span className="brand-name">ReAssist</span>
-              <span className="brand-pill">ENTERPRISE</span>
-            </div>
-            <span className="brand-subtext">Manuscript Forensic Intelligence</span>
-          </div>
-        </Link>
-
-        {/* Global Navigation & Engine Telemetry */}
-        <div className="header-right-group">
-          {/* Engine Status Pill */}
-          <div className={`engine-status-badge ${engineStatus.online ? 'active' : 'offline'}`}>
-            <span className="engine-status-dot" />
-            <Cpu size={14} />
-            <span className="engine-label">
-              {engineStatus.online ? `Local Engine Active (${engineStatus.modelsCount} Models)` : 'Local Engine Offline'}
-            </span>
-          </div>
-
-          <nav className="header-nav">
-            <Link 
-              to="/" 
-              className={`nav-link-item ${!isWorkspace ? 'active' : ''}`}
-            >
-              <FolderKanban size={15} />
-              <span>Manuscripts</span>
-            </Link>
-            
-            <a 
-              href="https://github.com/mini-mator/ReAssist" 
-              target="_blank" 
-              rel="noreferrer" 
-              className="nav-link-item external"
-              title="GitHub Repository"
-            >
-              <Sparkles size={14} className="text-cyan" />
-              <span>v1.2 Staging</span>
-              <ExternalLink size={12} className="text-muted" />
-            </a>
-          </nav>
-        </div>
-      </div>
-    </header>
-  );
-};
-
-function App() {
   return (
     <BrowserRouter>
       <div className="app-container">
-        <NavigationBar />
-        
+        {/* Minimalist 48px Header */}
+        <header className="app-header">
+          <div className="container header-inner">
+            <Link to="/" className="brand-link">
+              <ShieldCheck size={18} className="brand-shield-icon" />
+              <span className="brand-name">ReAssist</span>
+              <span className="brand-tag">v1.0</span>
+            </Link>
+
+            <div className="header-right-group">
+              <div className="engine-telemetry-badge" title="Local Ollama Inference Engine Status">
+                <span className={`status-dot ${engineStatus}`} />
+                <Cpu size={12} className="text-muted" />
+                <span>{engineStatus === 'online' ? 'Ollama 11434' : engineStatus === 'offline' ? 'Offline' : 'Connecting'}</span>
+              </div>
+
+              <a 
+                href="https://github.com/mini-mator/ReAssist" 
+                target="_blank" 
+                rel="noreferrer" 
+                className="nav-repo-link"
+              >
+                <span>GitHub</span>
+                <ExternalLink size={12} />
+              </a>
+            </div>
+          </div>
+        </header>
+
+        {/* Dynamic Route View */}
         <main className="app-main">
           <Routes>
             <Route path="/" element={<Dashboard />} />
@@ -108,6 +69,6 @@ function App() {
       </div>
     </BrowserRouter>
   );
-}
+};
 
 export default App;

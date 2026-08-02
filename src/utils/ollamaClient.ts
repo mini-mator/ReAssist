@@ -11,6 +11,15 @@ export interface InstalledModel {
   modified_at?: string;
 }
 
+export const checkOllamaStatus = async (): Promise<boolean> => {
+  try {
+    const res = await fetch('http://localhost:11434/api/tags');
+    return res.ok;
+  } catch {
+    return false;
+  }
+};
+
 export const getInstalledModels = async (): Promise<InstalledModel[]> => {
   try {
     const response = await fetch('http://localhost:11434/api/tags');
