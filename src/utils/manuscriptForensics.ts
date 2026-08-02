@@ -262,10 +262,10 @@ export const auditCitationBibliographySync = (text: string): ForensicIssue[] => 
 
     // Parse Bibliography list items if present
     if (bibText) {
-      const bibEntryRegex = /(?:^|\n)\s*(?:\[(\d+)\]|(\d+)\.|\((\d+)\))\s+([^\n]+)/g;
+      const bibEntryRegex = /(?:^|\n)\s*(?:\[(\d+)\]|(\d+)\.|\((\d+)\)|(\d+)\))\s+([^\n]+)/g;
       const bibNumbers = new Set<number>();
       while ((match = bibEntryRegex.exec(bibText)) !== null) {
-        const num = parseInt(match[1] || match[2] || match[3], 10);
+        const num = parseInt(match[1] || match[2] || match[3] || match[4], 10);
         if (!isNaN(num)) bibNumbers.add(num);
       }
 
@@ -617,14 +617,26 @@ export const runManuscriptForensicAudit = (text: string): ForensicAuditResult =>
   // Bibliography entries count
   let bibEntriesCount = 0;
   if (bibText) {
-    const bibNumberedRegex = /(?:^|\n)\s*(?:\[(\d+)\]|(\d+)\.|\((\d+)\))\s+([^\n]+)/g;
+    const bibNumberedRegex = /(?:^|\n)\s*(?:\[(\d+)\]|(\d+)\.|\((\d+)\)|(\d+)\))\s+([^\n]+)/g;
     let bMatch;
     const bibSet = new Set<number>();
     while ((bMatch = bibNumberedRegex.exec(bibText)) !== null) {
-      const num = parseInt(bMatch[1] || bMatch[2] || bMatch[3], 10);
+      const num = parseInt(bMatch[1] || bMatch[2] || bMatch[3] || bMatch[4], 10);
       if (!isNaN(num)) bibSet.add(num);
     }
-    bibEntriesCount = bibSet.size > 0 ? bibSet.size : (bibText.split('\n').filter((l: string) => l.trim().length > 25 && !/^(?:#*\s*)?(?:\*{1,2}\s*)?(?:\d+[\.\)]\s*)?(?:References|Bibliography|Literature Cited|References Cited|Works Cited|Reference List)/i.test(l)).length);
+    
+    if (bibSet.size > 0) {
+      bibEntriesCount = bibSet.size;
+    } else {
+      const lines = bibText.split('\n').map((l: string) => l.trim()).filter((l: string) => l.length > 0);
+      const entryStartRegex = /^[A-Z][a-zA-Z'’\-]+(?:\s*,\s*[A-Z]\.|\s+[A-Z]\.|\s+et\s+al|\s+and\s+[A-Z]|\s*\(?\d{4}\)?)/;
+      let entryCount = 0;
+      for (const line of lines) {
+        if (/^(?:#*\s*)?(?:References|Bibliography|Literature Cited|Works Cited|Reference List)/i.test(line)) continue;
+        if (entryStartRegex.test(line)) entryCount++;
+      }
+      bibEntriesCount = entryCount > 0 ? entryCount : (bibText.split(/\n\s*\n/).filter((p: string) => p.trim().length > 30).length || lines.length);
+    }
   }
 
   // If no numbered citations found, check author-date

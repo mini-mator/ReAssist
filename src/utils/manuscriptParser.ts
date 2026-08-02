@@ -21,26 +21,64 @@ export interface ParsedMetrics {
 }
 
 export const splitBodyAndBibliography = (text: string): { bodyText: string; bibText: string; headerIndex: number } => {
-  const robustHeaderRegex = /(?:^|\n)\s*(?:#*\s*)?(?:\*{1,2}\s*)?(?:\d+[\.\)]\s*|[IVXLCDM]+[\.\)]\s*)?(References|Bibliography|Literature Cited|References Cited|Works Cited|Reference List)\b[^\n]*/gi;
-  
-  let match;
-  let bestHeaderIndex = -1;
-  while ((match = robustHeaderRegex.exec(text)) !== null) {
-    const afterText = text.substring(match.index);
-    if (/(?:^|\n)\s*(?:\[\d+\]|\d+\.|\(\d+\))\s+[A-Z]/m.test(afterText) || 
-        /(?:^|\n)\s*[A-Z][a-zA-Z\s.,&]+?\s*\(\d{4}\)/m.test(afterText) ||
-        /(?:^|\n)\s*[A-Z][a-zA-Z\s.,&]+?\s+\d{4}/m.test(afterText)) {
-      bestHeaderIndex = match.index;
-    } else if (bestHeaderIndex === -1) {
-      bestHeaderIndex = match.index;
-    }
+  if (!text || text.trim().length === 0) {
+    return { bodyText: '', bibText: '', headerIndex: -1 };
   }
 
-  if (bestHeaderIndex !== -1) {
+  // 1. Ultra-comprehensive header regex covering 44+ styles:
+  // - "References", "REFERENCES", "References:", "6. References", "6.0 References", "6 References", "VI. References"
+  // - "(6) References", "[6] References", "Section 6: References", "Section 6 - References", "6 - References", "6 – References"
+  // - "### 6. References", "**6. REFERENCES:**", "References and Notes", "Literature Cited", "Works Cited"
+  // - "Reference List", "Bibliography", "Bibliographic References"
+  const headerRegex = /(?:^|\n)\s*(?:#+\s*)?(?:\*{1,2}|_{1,2})?\s*(?:(?:Section|Chapter)\s+)?(?:[\(\[]?(?:[IVXLCDM]+|\d+(?:\.\d+)*)[\)\]]?)?\s*[\.:\-–—\)]?\s*(References|Bibliography|Literature Cited|References Cited|Works Cited|Reference List|References and Notes|References & Notes|References and Citations|Bibliographic References)\b[:\s\*\-_]*/gi;
+
+  let match;
+  const candidates: Array<{ index: number; header: string; hasImmediateEntries: boolean; positionRatio: number }> = [];
+  while ((match = headerRegex.exec(text)) !== null) {
+    const matchedStr = match[0].trim();
+    if (matchedStr.length > 80) continue;
+
+    const afterImmediate = text.substring(match.index + match[0].length, match.index + match[0].length + 1500);
+    const hasImmediateEntries = /(?:^|\n)\s*(?:\[\d+\]|\d+\.|\d+\)|\(\d+\))\s+[A-Z]/m.test(afterImmediate) ||
+                                /(?:^|\n)\s*[A-Z][a-zA-Z\s.,&'’\-]+?\s*(?:\(\d{4}\)|\d{4})/m.test(afterImmediate);
+    
+    candidates.push({
+      index: match.index,
+      header: matchedStr,
+      hasImmediateEntries,
+      positionRatio: match.index / text.length
+    });
+  }
+
+  const validCandidates = candidates.filter(c => c.hasImmediateEntries);
+  if (validCandidates.length > 0) {
+    const chosen = validCandidates[validCandidates.length - 1];
     return {
-      bodyText: text.substring(0, bestHeaderIndex),
-      bibText: text.substring(bestHeaderIndex),
-      headerIndex: bestHeaderIndex
+      bodyText: text.substring(0, chosen.index),
+      bibText: text.substring(chosen.index),
+      headerIndex: chosen.index
+    };
+  }
+
+  if (candidates.length > 0) {
+    const lateCandidates = candidates.filter(c => c.positionRatio > 0.3);
+    const chosen = lateCandidates.length > 0 ? lateCandidates[lateCandidates.length - 1] : candidates[candidates.length - 1];
+    return {
+      bodyText: text.substring(0, chosen.index),
+      bibText: text.substring(chosen.index),
+      headerIndex: chosen.index
+    };
+  }
+
+  // 2. Fallback: No header was present, but text has a dense sequential bibliography list at the end
+  const entryStartRegex = /(?:^|\n)\s*(?:\[1\]|1\.|1\)|1\s+)\s+[A-Z][a-zA-Z\s.,&'’\-]+(?:\d{4}|journal|vol|doi|pp|pages|et\s+al)/im;
+  const entryMatch = entryStartRegex.exec(text);
+  if (entryMatch && entryMatch.index > 50) {
+    const bibStart = entryMatch.index;
+    return {
+      bodyText: text.substring(0, bibStart),
+      bibText: text.substring(bibStart),
+      headerIndex: bibStart
     };
   }
 
@@ -123,22 +161,32 @@ export const parseManuscript = (text: string): ParsedMetrics => {
   let bibliographyCount = 0;
   const bibNumberedSet = new Set<number>();
   if (bibText) {
-    // Check numbered entries: e.g. "1. Author...", "[1] Author...", "1 Author..."
-    const bibNumberedRegex = /(?:^|\n)\s*(?:\[(\d+)\]|(\d+)\.|\((\d+)\))\s+([^\n]+)/g;
+    // Check numbered entries: e.g. "1. Author...", "[1] Author...", "1) Author...", "(1) Author..."
+    const bibNumberedRegex = /(?:^|\n)\s*(?:\[(\d+)\]|(\d+)\.|\((\d+)\)|(\d+)\))\s+([^\n]+)/g;
     let bMatch;
     while ((bMatch = bibNumberedRegex.exec(bibText)) !== null) {
-      const num = parseInt(bMatch[1] || bMatch[2] || bMatch[3], 10);
+      const num = parseInt(bMatch[1] || bMatch[2] || bMatch[3] || bMatch[4], 10);
       if (!isNaN(num)) bibNumberedSet.add(num);
     }
     
     if (bibNumberedSet.size > 0) {
       bibliographyCount = bibNumberedSet.size;
     } else {
-      // Check author-date bibliography lines (non-empty lines starting with author name / year)
-      const bibLines = bibText.split('\n')
-        .map(l => l.trim())
-        .filter(l => l.length > 25 && !/^(?:#*\s*)?(?:\*{1,2}\s*)?(?:\d+[\.\)]\s*)?(?:References|Bibliography|Literature Cited|References Cited|Works Cited|Reference List)/i.test(l));
-      bibliographyCount = bibLines.length;
+      // For unnumbered / Author-Date bibliographies, count distinct entry starts rather than wrapped lines
+      const lines = bibText.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+      const entryStartRegex = /^[A-Z][a-zA-Z'’\-]+(?:\s*,\s*[A-Z]\.|\s+[A-Z]\.|\s+et\s+al|\s+and\s+[A-Z]|\s*\(?\d{4}\)?)/;
+      let entryCount = 0;
+      for (const line of lines) {
+        if (/^(?:#*\s*)?(?:References|Bibliography|Literature Cited|Works Cited|Reference List)/i.test(line)) continue;
+        if (entryStartRegex.test(line)) entryCount++;
+      }
+      
+      if (entryCount > 0) {
+        bibliographyCount = entryCount;
+      } else {
+        const paragraphs = bibText.split(/\n\s*\n/).filter(p => p.trim().length > 30);
+        bibliographyCount = paragraphs.length > 0 ? paragraphs.length : lines.length;
+      }
     }
   }
 
@@ -159,7 +207,7 @@ export const parseManuscript = (text: string): ParsedMetrics => {
     for (const part of parts) {
       const trimmed = part.trim();
       if (trimmed.includes('-') || trimmed.includes('–') || trimmed.includes('—')) {
-        const [startStr, endStr] = trimmed.split(/[-–—]/).map(s => s.trim());
+        const [startStr, endStr] = trimmed.split(/[-–—]/).map((s: string) => s.trim());
         const start = parseInt(startStr, 10);
         const end = parseInt(endStr, 10);
         if (!isNaN(start) && !isNaN(end) && end >= start && end - start <= 100) {
@@ -182,7 +230,7 @@ export const parseManuscript = (text: string): ParsedMetrics => {
     }
   }
 
-  const isNumberedStyle = inTextNumberedSet.size > 0 || bibNumberedSet.size > 0;
+  const isNumberedStyle = bibNumberedSet.size > 0 || inTextNumberedSet.size >= 5;
   let authorDateHits = 0;
 
   // (ii) Second pass: Author-Date (ONLY if NOT a numbered citation paper or if no numbered citations found)
