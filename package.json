@@ -1,8 +1,31 @@
 {
-  "name": "frontend",
-  "private": true,
-  "version": "0.0.0",
+  "name": "reassist",
+  "version": "1.0.0",
+  "description": "Pre-submission academic manuscript forensic & dual-agent editorial intelligence staging ground",
   "type": "module",
+  "homepage": "https://github.com/mini-mator/ReAssist#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mini-mator/ReAssist.git"
+  },
+  "bugs": {
+    "url": "https://github.com/mini-mator/ReAssist/issues"
+  },
+  "license": "MIT",
+  "author": "Anto Gino <https://github.com/mini-mator>",
+  "keywords": [
+    "academic-publishing",
+    "peer-review",
+    "manuscript-audit",
+    "forensics",
+    "ollama",
+    "dual-agent",
+    "europe-pmc",
+    "react",
+    "vite",
+    "typescript",
+    "local-ai"
+  ],
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",

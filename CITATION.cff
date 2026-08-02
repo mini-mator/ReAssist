@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you utilize ReAssist in academic research or pre-submission auditing, please cite it using the following metadata."
+title: "ReAssist: Pre-Submission Academic Manuscript Forensic & Editorial Intelligence Staging Ground"
+authors:
+  - family-names: "Gino"
+    given-names: "Anto"
+    alias: "mini-mator"
+version: 1.0.0
+date-released: 2026-08-02
+license: MIT
+repository-code: "https://github.com/mini-mator/ReAssist"
+url: "https://github.com/mini-mator/ReAssist"
+keywords:
+  - "academic publishing"
+  - "peer review"
+  - "manuscript forensics"
+  - "zero hallucination"
+  - "dual-agent deliberation"
+  - "local AI"
