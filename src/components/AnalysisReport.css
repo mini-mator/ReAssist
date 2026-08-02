@@ -10,8 +10,10 @@
   border-radius: var(--radius-lg);
   overflow: hidden;
   border: 1px solid var(--border-color);
-  background: var(--bg-glass);
-  box-shadow: var(--shadow-sm);
+  background: var(--bg-glass-card);
+  box-shadow: var(--shadow-glass);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   transition: all var(--transition-normal);
 }
 
@@ -20,9 +22,9 @@
 }
 
 .step-window-header {
-  padding: 0.95rem 1.25rem;
+  padding: 1.15rem 1.5rem;
   border-bottom: 1px solid var(--border-color);
-  background: rgba(0, 0, 0, 0.35);
+  background: rgba(13, 18, 31, 0.7);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -31,14 +33,14 @@
 
 .step-window-title {
   margin: 0;
-  font-size: 1rem;
-  font-weight: 600;
+  font-size: 1.05rem;
+  font-weight: 700;
   color: var(--text-primary);
   letter-spacing: -0.01em;
 }
 
 .step-badge {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -48,9 +50,9 @@
   color: var(--text-secondary);
 }
 
-.step-badge.step-1 { color: #818cf8; background: rgba(129, 140, 248, 0.15); border: 1px solid rgba(129, 140, 248, 0.3); }
-.step-badge.step-2 { color: #34d399; background: rgba(52, 211, 153, 0.15); border: 1px solid rgba(52, 211, 153, 0.3); }
-.step-badge.step-3 { color: #60a5fa; background: rgba(96, 165, 250, 0.15); border: 1px solid rgba(96, 165, 250, 0.3); }
+.step-badge.step-1 { color: #93c5fd; background: rgba(59, 130, 246, 0.15); border: 1px solid rgba(59, 130, 246, 0.3); }
+.step-badge.step-2 { color: #6ee7b7; background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.3); }
+.step-badge.step-3 { color: #67e8f9; background: rgba(6, 182, 212, 0.15); border: 1px solid rgba(6, 182, 212, 0.3); }
 .step-badge.step-4 { color: #f472b6; background: rgba(244, 114, 182, 0.15); border: 1px solid rgba(244, 114, 182, 0.3); }
 
 .live-pulse-badge {
@@ -58,12 +60,12 @@
   align-items: center;
   gap: 0.45rem;
   font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--accent-primary);
-  background: rgba(99, 102, 241, 0.15);
-  border: 1px solid rgba(99, 102, 241, 0.35);
+  font-weight: 700;
+  color: #93c5fd;
+  background: rgba(59, 130, 246, 0.15);
+  border: 1px solid rgba(59, 130, 246, 0.35);
   padding: 0.2rem 0.6rem;
-  border-radius: 9999px;
+  border-radius: var(--radius-full);
 }
 
 .pulse-dot {
@@ -100,12 +102,12 @@
 }
 
 .thought-body {
-  padding: 1.25rem;
-  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  padding: 1.25rem 1.5rem;
+  font-family: var(--font-mono);
   font-size: 0.82rem;
   line-height: 1.65;
-  color: #d1d5db;
-  background: #090c10;
+  color: #cbd5e1;
+  background: #080c14;
   max-height: 450px;
   overflow-y: auto;
   white-space: pre-wrap;
@@ -114,8 +116,8 @@
 
 /* Generating / Loading State */
 .generating-audit-card {
-  background: rgba(99, 102, 241, 0.04);
-  border: 1px dashed rgba(99, 102, 241, 0.25);
+  background: rgba(59, 130, 246, 0.06);
+  border: 1px dashed rgba(59, 130, 246, 0.3);
   border-radius: var(--radius-md);
   padding: 1.25rem 1.5rem;
   display: flex;
@@ -125,23 +127,23 @@
 
 /* Markdown Document Body */
 .report-document-body {
-  background: rgba(255, 255, 255, 0.015);
+  background: rgba(19, 27, 46, 0.65);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
-  padding: 2rem;
-  box-shadow: var(--shadow-sm);
+  padding: 2.25rem;
+  box-shadow: var(--shadow-glass);
 }
 
 .markdown-content {
   font-family: var(--font-sans);
   font-size: 0.95rem;
-  line-height: 1.75;
-  color: #e5e7eb;
+  line-height: 1.8;
+  color: var(--text-secondary);
 }
 
 .markdown-content h1 {
-  font-size: 1.5rem;
-  color: #ffffff;
+  font-size: 1.6rem;
+  color: var(--text-primary);
   margin-top: 0;
   margin-bottom: 1.25rem;
   padding-bottom: 0.5rem;
@@ -149,15 +151,15 @@
 }
 
 .markdown-content h2 {
-  font-size: 1.25rem;
-  color: #ffffff;
+  font-size: 1.3rem;
+  color: var(--text-primary);
   margin-top: 1.75rem;
   margin-bottom: 0.75rem;
 }
 
 .markdown-content h3 {
   font-size: 1.1rem;
-  color: #e5e7eb;
+  color: #93c5fd;
   margin-top: 1.5rem;
   margin-bottom: 0.5rem;
 }
@@ -176,17 +178,17 @@
 }
 
 .markdown-content strong {
-  color: #ffffff;
+  color: var(--text-primary);
   font-weight: 600;
 }
 
 /* Literature Loading Banner */
 .literature-loading-banner {
-  background: rgba(99, 102, 241, 0.08);
-  border: 1px solid rgba(99, 102, 241, 0.2);
+  background: rgba(6, 182, 212, 0.08);
+  border: 1px solid rgba(6, 182, 212, 0.25);
   border-radius: var(--radius-md);
-  padding: 0.75rem 1.25rem;
-  color: #c7d2fe;
+  padding: 0.85rem 1.25rem;
+  color: #67e8f9;
 }
 
 /* Verified Literature Cards */
@@ -202,36 +204,38 @@
 }
 
 .literature-card {
-  background: rgba(23, 26, 33, 0.5);
+  background: rgba(19, 27, 46, 0.55);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
-  padding: 1.25rem;
+  padding: 1.25rem 1.5rem;
   transition: all var(--transition-fast);
 }
 
 .literature-card:hover {
   border-color: var(--border-highlight);
+  background: rgba(27, 38, 64, 0.65);
 }
 
 .replacement-tag {
+  font-family: var(--font-mono);
   font-size: 0.7rem;
-  font-weight: 600;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   background: rgba(239, 68, 68, 0.15);
-  color: #f87171;
+  color: #fca5a5;
   padding: 0.2rem 0.5rem;
   border-radius: 4px;
 }
 
 .review-name {
-  font-size: 0.85rem;
+  font-size: 0.88rem;
   font-weight: 600;
   color: var(--text-secondary);
 }
 
 .paper-entry {
-  padding: 0.75rem 0;
+  padding: 0.85rem 0;
   border-bottom: 1px solid rgba(255, 255, 255, 0.04);
 }
 
@@ -273,24 +277,25 @@
   background: rgba(255, 255, 255, 0.05);
   padding: 0.1rem 0.4rem;
   border-radius: 4px;
-  font-family: monospace;
+  font-family: var(--font-mono);
   font-size: 0.75rem;
 }
 
 .ai-justification-box {
-  background: rgba(99, 102, 241, 0.06);
+  background: rgba(59, 130, 246, 0.08);
   border-left: 3px solid var(--accent-primary);
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-  padding: 0.75rem 1rem;
+  padding: 0.85rem 1.15rem;
 }
 
 .justification-header {
-  color: var(--accent-primary);
+  color: #93c5fd;
+  font-weight: 600;
 }
 
 .justification-text {
   font-size: 0.85rem;
-  line-height: 1.5;
-  color: #cbd5e1;
+  line-height: 1.55;
+  color: var(--text-secondary);
   margin: 0;
 }
