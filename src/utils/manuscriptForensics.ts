@@ -1,3 +1,5 @@
+import { splitBodyAndBibliography } from './manuscriptParser';
+
 /**
  * ReAssist - Deterministic Manuscript Forensics Engine
  * Zero-hallucination verification using mathematical parsing, AST regex, and set theory.
@@ -206,15 +208,8 @@ export const auditFigureTableSequence = (text: string): ForensicIssue[] => {
 export const auditCitationBibliographySync = (text: string): ForensicIssue[] => {
   const issues: ForensicIssue[] = [];
 
-  // Locate References / Bibliography section
-  const refHeaderMatch = text.match(/(?:^|\n)\s*(?:#*\s*)?(References|Bibliography|Literature Cited|References Cited)\b/i);
-  let bodyText = text;
-  let bibText = "";
-
-  if (refHeaderMatch && refHeaderMatch.index !== undefined) {
-    bodyText = text.substring(0, refHeaderMatch.index);
-    bibText = text.substring(refHeaderMatch.index);
-  }
+  // Locate References / Bibliography section cleanly
+  const { bodyText, bibText } = splitBodyAndBibliography(text);
 
   // 1. Check Numbered Citation Style e.g. [1], [2, 3], [4-7], [1–5]
   const bracketCitationRegex = /\[([\d\s,–—\-]+)\]/g;
@@ -563,14 +558,20 @@ export const runManuscriptForensicAudit = (text: string): ForensicAuditResult =>
   const figuresDetected = (text.match(/\b(Figure|Fig\.)\s*[S]?\d+/gi) || []).length;
   const tablesDetected = (text.match(/\bTable\s*[S]?\d+/gi) || []).length;
   
+  // 2. Separate body and bibliography cleanly
+  const { bodyText, bibText } = splitBodyAndBibliography(text);
+
   // Count in-text citations robustly
   let inTextCitationsCount = 0;
-  const bracketMatches = text.match(/\[[\d\s,–—\-]+\]/g) || [];
-  for (const b of bracketMatches) {
-    const parts = b.replace(/[\[\]]/g, '').split(',');
+  const numBrackets = bodyText.match(/\[([\d\s,–—\-]+)\]/g) || [];
+  for (const b of numBrackets) {
+    const raw = b.replace(/[\[\]]/g, '').trim();
+    const parts = raw.split(/,/);
     for (const p of parts) {
       if (p.includes('-') || p.includes('–') || p.includes('—')) {
-        const [s, e] = p.split(/[-–—]/).map(n => parseInt(n.trim(), 10));
+        const [sStr, eStr] = p.split(/[-–—]/).map((n: string) => n.trim());
+        const s = parseInt(sStr, 10);
+        const e = parseInt(eStr, 10);
         if (!isNaN(s) && !isNaN(e) && e >= s && e - s <= 100) {
           inTextCitationsCount += (e - s + 1);
         }
@@ -579,14 +580,10 @@ export const runManuscriptForensicAudit = (text: string): ForensicAuditResult =>
       }
     }
   }
-  const authorDateMatches = text.match(/\([A-Za-z\s.,&]+?,\s*(?:19|20)\d{2}[a-z]?\)/g) || [];
-  inTextCitationsCount += authorDateMatches.length;
 
   // Bibliography entries count
-  const refHeaderMatch = text.match(/(?:^|\n)\s*(?:#*\s*)?(References|Bibliography|Literature Cited|References Cited)\b/i);
   let bibEntriesCount = 0;
-  if (refHeaderMatch && refHeaderMatch.index !== undefined) {
-    const bibText = text.substring(refHeaderMatch.index);
+  if (bibText) {
     const bibNumberedRegex = /(?:^|\n)\s*(?:\[(\d+)\]|(\d+)\.|\((\d+)\))\s+([^\n]+)/g;
     let bMatch;
     const bibSet = new Set<number>();
@@ -594,7 +591,13 @@ export const runManuscriptForensicAudit = (text: string): ForensicAuditResult =>
       const num = parseInt(bMatch[1] || bMatch[2] || bMatch[3], 10);
       if (!isNaN(num)) bibSet.add(num);
     }
-    bibEntriesCount = bibSet.size > 0 ? bibSet.size : (bibText.split('\n').filter(l => l.trim().length > 25).length);
+    bibEntriesCount = bibSet.size > 0 ? bibSet.size : (bibText.split('\n').filter((l: string) => l.trim().length > 25 && !/^(?:#*\s*)?(?:\*{1,2}\s*)?(?:\d+[\.\)]\s*)?(?:References|Bibliography|Literature Cited|References Cited|Works Cited|Reference List)/i.test(l)).length);
+  }
+
+  // If no numbered citations found, check author-date
+  if (inTextCitationsCount === 0) {
+    const authorDateMatches = bodyText.match(/\([A-Z][a-zA-Z'’\-]+(?:\s+et\s+al\.?)?,\s*(?:19|20)\d{2}[a-z]?\)/g) || [];
+    inTextCitationsCount = authorDateMatches.length;
   }
   
   const anonymityLeaksCount = issues.filter(i => i.category === 'anonymity').length;

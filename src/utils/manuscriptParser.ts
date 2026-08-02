@@ -20,6 +20,37 @@ export interface ParsedMetrics {
   highResSpecDeclared: boolean;
 }
 
+export const splitBodyAndBibliography = (text: string): { bodyText: string; bibText: string; headerIndex: number } => {
+  const robustHeaderRegex = /(?:^|\n)\s*(?:#*\s*)?(?:\*{1,2}\s*)?(?:\d+[\.\)]\s*|[IVXLCDM]+[\.\)]\s*)?(References|Bibliography|Literature Cited|References Cited|Works Cited|Reference List)\b[^\n]*/gi;
+  
+  let match;
+  let bestHeaderIndex = -1;
+  while ((match = robustHeaderRegex.exec(text)) !== null) {
+    const afterText = text.substring(match.index);
+    if (/(?:^|\n)\s*(?:\[\d+\]|\d+\.|\(\d+\))\s+[A-Z]/m.test(afterText) || 
+        /(?:^|\n)\s*[A-Z][a-zA-Z\s.,&]+?\s*\(\d{4}\)/m.test(afterText) ||
+        /(?:^|\n)\s*[A-Z][a-zA-Z\s.,&]+?\s+\d{4}/m.test(afterText)) {
+      bestHeaderIndex = match.index;
+    } else if (bestHeaderIndex === -1) {
+      bestHeaderIndex = match.index;
+    }
+  }
+
+  if (bestHeaderIndex !== -1) {
+    return {
+      bodyText: text.substring(0, bestHeaderIndex),
+      bibText: text.substring(bestHeaderIndex),
+      headerIndex: bestHeaderIndex
+    };
+  }
+
+  return {
+    bodyText: text,
+    bibText: "",
+    headerIndex: -1
+  };
+};
+
 export const parseManuscript = (text: string): ParsedMetrics => {
   if (!text || text.trim().length === 0) {
     return {
@@ -86,14 +117,7 @@ export const parseManuscript = (text: string): ParsedMetrics => {
   const hasAffiliations = /\b(Department|Faculty|University|Institute|School|College|Hospital|Center|Centre|Laboratory|Division)\b/i.test(text);
 
   // 7. Separate Body Text from Bibliography Section
-  const refHeaderMatch = text.match(/(?:^|\n)\s*(?:#*\s*)?(References|Bibliography|Literature Cited|References Cited)\b/i);
-  let bodyText = text;
-  let bibText = "";
-
-  if (refHeaderMatch && refHeaderMatch.index !== undefined) {
-    bodyText = text.substring(0, refHeaderMatch.index);
-    bibText = text.substring(refHeaderMatch.index);
-  }
+  const { bodyText, bibText } = splitBodyAndBibliography(text);
 
   // 7a. Parse Bibliography Section Items
   let bibliographyCount = 0;
@@ -113,7 +137,7 @@ export const parseManuscript = (text: string): ParsedMetrics => {
       // Check author-date bibliography lines (non-empty lines starting with author name / year)
       const bibLines = bibText.split('\n')
         .map(l => l.trim())
-        .filter(l => l.length > 25 && !/^(?:#*\s*)?(?:References|Bibliography|Literature Cited|References Cited)/i.test(l));
+        .filter(l => l.length > 25 && !/^(?:#*\s*)?(?:\*{1,2}\s*)?(?:\d+[\.\)]\s*)?(?:References|Bibliography|Literature Cited|References Cited|Works Cited|Reference List)/i.test(l));
       bibliographyCount = bibLines.length;
     }
   }
