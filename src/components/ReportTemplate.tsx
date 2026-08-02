@@ -22,16 +22,13 @@ const ReportTemplate = forwardRef<HTMLDivElement, ReportTemplateProps>(
     
     let riskStatus = 'Low Risk • Pre-Submission Ready';
     let riskClass = 'pass';
-    let riskBadgeColor = '#10b981';
 
     if (criticalIssues.length > 0) {
       riskStatus = `${criticalIssues.length} Critical Desk-Reject Hazard(s)`;
       riskClass = 'error';
-      riskBadgeColor = '#ef4444';
     } else if (warningIssues.length > 0) {
       riskStatus = `${warningIssues.length} Editorial Warning(s)`;
       riskClass = 'warn';
-      riskBadgeColor = '#f59e0b';
     }
 
     const auditRef = `RA-${new Date(project.updatedAt).getFullYear()}-${(project.id || 'AUDIT').slice(0, 8).toUpperCase()}`;
@@ -70,7 +67,7 @@ const ReportTemplate = forwardRef<HTMLDivElement, ReportTemplateProps>(
               <div className="pdf-meta-item">
                 <span className="pdf-meta-label">Audit Timestamp</span>
                 <span className="pdf-meta-val">
-                  {new Date(project.updatedAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })} • {new Date(project.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  {new Date(project.updatedAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}
                 </span>
               </div>
               <div className="pdf-meta-item">
@@ -94,12 +91,12 @@ const ReportTemplate = forwardRef<HTMLDivElement, ReportTemplateProps>(
           <div className="pdf-agent-avatar-pair">
             <div className="pdf-agent-chip vance">
               <span className="agent-dot" />
-              <strong>Dr. C. Vance</strong> (Forensic Integrity)
+              <strong>Dr. Jonathan Vance</strong> (Forensics)
             </div>
             <span className="pdf-agent-sep">✕</span>
             <div className="pdf-agent-chip thorne">
               <span className="agent-dot" />
-              <strong>Dr. E. Thorne</strong> (Domain Specialist)
+              <strong>Dr. Elena Thorne</strong> (Domain Review)
             </div>
           </div>
           <div className="pdf-agent-consensus-text">
@@ -119,7 +116,7 @@ const ReportTemplate = forwardRef<HTMLDivElement, ReportTemplateProps>(
               </div>
             </div>
             <div className="pdf-score-label">Readiness Index</div>
-            <div className={`pdf-risk-pill ${riskClass}`} style={{ borderColor: riskBadgeColor }}>
+            <div className={`pdf-risk-pill ${riskClass}`}>
               {riskStatus}
             </div>
           </div>
@@ -173,7 +170,7 @@ const ReportTemplate = forwardRef<HTMLDivElement, ReportTemplateProps>(
                 {metrics?.hasOrcid ? `${metrics.orcidCount} ORCID(s) Found` : 'Ethics Scanned'}
               </div>
               <div className="pdf-metric-card-sub">
-                {metrics?.hasDataAvailability ? 'Data: Present' : 'Data: Pending'} • {metrics?.hasConflictOfInterest ? 'COI: Present' : 'COI: Pending'}
+                {metrics?.hasDataAvailability ? 'Data: Declared' : 'Data: Pending'} • {metrics?.hasConflictOfInterest ? 'COI: Declared' : 'COI: Pending'}
               </div>
             </div>
           </div>
@@ -199,16 +196,16 @@ const ReportTemplate = forwardRef<HTMLDivElement, ReportTemplateProps>(
                 <div className="pdf-issue-header">
                   <div className="flex-center" style={{ gap: '6px' }}>
                     {issue.severity === 'critical' ? (
-                      <XCircle size={15} color="#dc2626" />
+                      <XCircle size={15} color="#b91c1c" />
                     ) : issue.severity === 'warning' ? (
-                      <AlertTriangle size={15} color="#d97706" />
+                      <AlertTriangle size={15} color="#b45309" />
                     ) : (
-                      <CheckCircle2 size={15} color="#2563eb" />
+                      <CheckCircle2 size={15} color="#0369a1" />
                     )}
                     <span className="pdf-issue-title">{issue.title}</span>
                   </div>
                   <span className={`pdf-issue-severity-badge ${issue.severity}`}>
-                    {issue.severity}
+                    {issue.severity === 'critical' ? 'CRITICAL HAZARD' : issue.severity === 'warning' ? 'EDITORIAL WARNING' : 'NOTE'}
                   </span>
                 </div>
                 <div className="pdf-issue-desc">{issue.description}</div>
@@ -226,7 +223,7 @@ const ReportTemplate = forwardRef<HTMLDivElement, ReportTemplateProps>(
             ))
           ) : (
             <div className="pdf-clean-bill-box">
-              <CheckCircle2 size={18} color="#16a34a" />
+              <CheckCircle2 size={18} color="#15803d" />
               <div>
                 <strong>Zero Forensic Defects Detected.</strong> Manuscript successfully passed monotonic sequencing, 100% In-Text ↔ Bibliography cross-sync, statistical sanity verification, preclinical claim bounding, and double-blind anonymization.
               </div>
@@ -269,16 +266,20 @@ const ReportTemplate = forwardRef<HTMLDivElement, ReportTemplateProps>(
                 <div className="pdf-lit-review">
                   <strong>Target Review Citation:</strong> {item.review}
                 </div>
-                {item.papers.map((p, pIdx) => (
-                  <div key={pIdx} className="pdf-lit-paper-entry">
-                    <div className="pdf-lit-paper">
-                      <span className="pdf-lit-idx">[{pIdx + 1}]</span> {p.title}
+                <div className="pdf-lit-papers-list">
+                  {item.papers.map((p, pIdx) => (
+                    <div key={pIdx} className="pdf-lit-paper-entry">
+                      <div className="pdf-lit-paper">
+                        <span className="pdf-lit-idx">[{pIdx + 1}]</span> {p.title}
+                      </div>
+                      <div className="pdf-lit-meta">
+                        {p.authorString} ({p.pubYear}) • <em>{p.journalTitle || 'Primary Journal'}</em> 
+                        {p.doi && <span className="pdf-lit-doi-badge">DOI: {p.doi}</span>}
+                        {p.pmid && <span className="pdf-lit-doi-badge">PMID: {p.pmid}</span>}
+                      </div>
                     </div>
-                    <div className="pdf-lit-meta">
-                      {p.authorString} ({p.pubYear}) • <em>{p.journalTitle || 'Primary Journal'}</em> {p.doi ? `• DOI: ${p.doi}` : ''} {p.pmid ? `• PMID: ${p.pmid}` : ''}
-                    </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
                 {item.justification && (
                   <div className="pdf-lit-justification">
                     <strong>Editorial Justification:</strong> {item.justification}
@@ -317,7 +318,7 @@ const ReportTemplate = forwardRef<HTMLDivElement, ReportTemplateProps>(
               ))
             ) : (
               <div className="pdf-clean-bill-box">
-                <CheckCircle2 size={16} color="#16a34a" />
+                <CheckCircle2 size={16} color="#15803d" />
                 <span>All standard journal compliance rules verified and recorded in summary scorecard.</span>
               </div>
             )}
@@ -330,7 +331,7 @@ const ReportTemplate = forwardRef<HTMLDivElement, ReportTemplateProps>(
         <footer className="pdf-footer">
           <div className="pdf-footer-top">
             <div className="pdf-footer-seal">
-              <ShieldCheck size={16} color="#059669" />
+              <ShieldCheck size={16} color="#15803d" />
               <span>ReAssist Forensic Verification Protocol v2.4 • Dual-Agent Standard</span>
             </div>
             <div className="pdf-footer-hash">

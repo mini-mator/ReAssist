@@ -8,7 +8,7 @@ import JournalSelector from '../components/JournalSelector';
 import CustomGuidelineBuilder, { CustomGuideline } from '../components/CustomGuidelineBuilder';
 import ModelManager from '../components/ModelManager';
 import { parseManuscript, ParsedMetrics } from '../utils/manuscriptParser';
-import { streamOllamaAnalysis, checkModelExists, fetchOllamaChecklist } from '../utils/ollamaClient';
+import { streamOllamaAnalysis, fetchOllamaChecklist, getInstalledModels, fetchOllamaJustification } from '../utils/ollamaClient';
 import { getAuditSystemPrompt, getChecklistSystemPrompt } from '../utils/prompts';
 import { 
   DeliberationMessage, 
@@ -38,7 +38,7 @@ const ProjectWorkspace: React.FC = () => {
   const [title, setTitle] = useState<string>('Untitled Project');
   const [journal, setJournal] = useState<string | null>(null);
   const [manuscriptText, setManuscriptText] = useState<string>('');
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
   const [aiReport, setAiReport] = useState<string>('');
   const [aiThoughts, setAiThoughts] = useState<string>('');
   const [checklistUpdates, setChecklistUpdates] = useState<Record<string, string>>({});
@@ -48,8 +48,8 @@ const ProjectWorkspace: React.FC = () => {
   
   // Dual-Agent Deliberation State
   const [isMultiAgentMode, setIsMultiAgentMode] = useState<boolean>(true);
-  const [forensicModel, setForensicModel] = useState<string>('llama3.1');
-  const [domainModel, setDomainModel] = useState<string>('llama3.1');
+  const [forensicModel, setForensicModel] = useState<string>('llama3.2:1b');
+  const [domainModel, setDomainModel] = useState<string>('llama3.2:3b');
   const [deliberationMessages, setDeliberationMessages] = useState<DeliberationMessage[]>([]);
   const [activeTurn, setActiveTurn] = useState<number>(0);
 
@@ -66,8 +66,26 @@ const ProjectWorkspace: React.FC = () => {
 
   useEffect(() => {
     const init = async () => {
-      const exists = await checkModelExists('llama3.1');
-      setModelReady(exists);
+      const models = await getInstalledModels();
+      const hasAnyModel = models.length > 0;
+      setModelReady(hasAnyModel);
+
+      const modelNames = models.map(m => m.name.replace(':latest', ''));
+      if (modelNames.includes('llama3.2:1b')) {
+        setForensicModel('llama3.2:1b');
+      } else if (modelNames.includes('llama3.1')) {
+        setForensicModel('llama3.1');
+      } else if (modelNames.length > 0) {
+        setForensicModel(modelNames[0]);
+      }
+
+      if (modelNames.includes('llama3.2:3b')) {
+        setDomainModel('llama3.2:3b');
+      } else if (modelNames.includes('llama3.1')) {
+        setDomainModel('llama3.1');
+      } else if (modelNames.length > 0) {
+        setDomainModel(modelNames[0]);
+      }
 
       if (projectId && projectId !== 'new') {
         const project = getProject(projectId);
@@ -369,10 +387,9 @@ const ProjectWorkspace: React.FC = () => {
         try {
           const replacements: VerifiedReplacement[] = [];
           for (const q of queries) {
-            const papers = await fetchVerifiedLiterature(q.query);
+            const papers = await fetchVerifiedLiterature(q.query, q.review);
             let justification = "";
             if (papers.length > 0) {
-              const { fetchOllamaJustification } = await import('../utils/ollamaClient');
               justification = await fetchOllamaJustification(q.review, papers, domainModel);
             }
             replacements.push({
@@ -714,7 +731,7 @@ ${text}
       {renderContent()}
 
       {/* Hidden element for PDF Export generation */}
-      <div style={{ position: 'absolute', top: '-9999px', left: '-9999px', opacity: 0, zIndex: -9999 }}>
+      <div style={{ position: 'fixed', top: 0, left: '-9999px', width: '740px', zIndex: -9999, pointerEvents: 'none', background: '#ffffff' }}>
         <ReportTemplate 
           ref={reportRef} 
           project={{ 
